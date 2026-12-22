@@ -31,3 +31,6 @@ _Screenshots/
 
 # Release
 *.zip
+
+# Node (JavaScript tests)
+/node_modules/

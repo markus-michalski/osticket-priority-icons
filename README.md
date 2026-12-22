@@ -70,10 +70,10 @@ After installation, configure the plugin in Admin Panel > Manage > Plugins > Pri
 
 ## How It Works
 
-1. Plugin registers a signal handler for `apps.scp` (Staff Control Panel)
-2. On each page load, CSS and JavaScript assets are injected
-3. JavaScript scans the DOM for priority text using TreeWalker API
-4. Matching text is replaced with styled icon elements
+1. On pages of the Staff Control Panel, the plugin adds its CSS and JavaScript inline before `</head>`
+2. Downloads, AJAX responses, login pages and the client portal are not changed
+3. JavaScript looks up the priority column of ticket queues, the priority field of the ticket view and the ticket preview
+4. The priority name in these fields is replaced with an icon
 5. MutationObserver re-scans after PJAX navigation
 
 ## Technical Details
@@ -157,6 +157,9 @@ If you've renamed priorities (e.g., "Urgent" instead of "Emergency"):
 ```bash
 composer install
 ./vendor/bin/phpunit
+
+npm ci
+npm test
 ```
 
 ### Project Structure

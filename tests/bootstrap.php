@@ -272,6 +272,48 @@ if (!class_exists('TextboxField')) {
 }
 
 // =============================================================================
+// Mock: QueueColumn Model (ticket queue columns)
+// =============================================================================
+
+if (!class_exists('QueueColumn')) {
+    class QueueColumn
+    {
+        /** @var array<int, array{id: string, primary: string}> Simulated table */
+        public static array $rows = [];
+
+        /** @var array<string, string> */
+        private array $criteria = [];
+
+        public static function objects(): self
+        {
+            return new self();
+        }
+
+        public function filter(array $criteria): self
+        {
+            $this->criteria = $criteria;
+            return $this;
+        }
+
+        /**
+         * @return array<int, array<int, string>>
+         */
+        public function values_flat(string ...$fields): array
+        {
+            $rows = array_filter(
+                self::$rows,
+                fn(array $row): bool => array_intersect_assoc($this->criteria, $row) === $this->criteria
+            );
+
+            return array_map(
+                fn(array $row): array => array_map(fn(string $field): string => $row[$field], $fields),
+                array_values($rows)
+            );
+        }
+    }
+}
+
+// =============================================================================
 // Mock: Signal Class (kept for compatibility, no longer used by plugin)
 // =============================================================================
 

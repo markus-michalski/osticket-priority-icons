@@ -1,0 +1,15 @@
+{
+    "name": "osticket-priority-icons",
+    "private": true,
+    "description": "Development tools for the JavaScript tests",
+    "license": "GPL-2.0-or-later",
+    "scripts": {
+        "test": "node --test tests/js/"
+    },
+    "engines": {
+        "node": ">=20"
+    },
+    "devDependencies": {
+        "jsdom": "^26.1.0"
+    }
+}

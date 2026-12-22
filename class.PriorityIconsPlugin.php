@@ -35,7 +35,7 @@ if (file_exists(__DIR__ . '/config.php')) {
  *
  * Asset injection approach:
  * - Uses ob_start() callback to inject inline CSS/JS before </head>
- * - Same proven pattern as osticket-markdown-support plugin
+ * - Only for pages of the Staff Control Panel, everything else is sent as it is
  *
  * Why NOT addExtraHeader():
  *   global $ost is NULL during bootstrap() because PluginManager::bootstrap()
@@ -93,6 +93,16 @@ class PriorityIconsPlugin extends Plugin
     }
 
     /**
+     * Staff scripts that deliver something else than a page.
+     */
+    private const NON_PAGE_SCRIPTS = ['ajax.php', 'autocron.php', 'export.php', 'logo.php'];
+
+    /** osTicket calls bootstrap() once per active instance, one buffer is enough */
+    private bool $bufferStarted = false;
+
+    private bool $assetsInjected = false;
+
+    /**
      * Priority-to-visual mapping configuration.
      *
      * Each priority level maps to:
@@ -147,15 +157,11 @@ class PriorityIconsPlugin extends Plugin
     /**
      * Bootstrap the plugin by setting up output buffer-based asset injection.
      *
-     * Uses ob_start() with a callback that injects inline CSS/JS before </head>.
-     * This is the same proven pattern used by osticket-markdown-support.
-     *
      * @return void
      */
     public function bootstrap(): void
     {
-        // Skip AJAX requests — no full HTML page to inject into
-        if ($this->isAjaxRequest()) {
+        if ($this->bufferStarted || $this->isAjaxRequest() || !$this->isStaffPageRequest()) {
             return;
         }
 
@@ -169,35 +175,79 @@ class PriorityIconsPlugin extends Plugin
             // Config unavailable — continue with defaults
         }
 
-        ob_start([$this, 'injectAssetsIntoOutput']);
+        ob_start([$this, 'handleOutput']);
+        $this->bufferStarted = true;
     }
 
     /**
-     * Output buffer callback — injects assets into HTML before </head>.
+     * Output buffer callback.
      *
-     * @param string $buffer The complete HTML output
-     * @return string Modified HTML with injected assets
+     * @param string $buffer Output since the last flush, normally the complete page
+     * @param int    $phase  PHP_OUTPUT_HANDLER_* flags
+     * @return string Output to send
      */
-    public function injectAssetsIntoOutput(string $buffer): string
+    public function handleOutput(string $buffer, int $phase): string
     {
-        // Prevent double injection
-        if (strpos($buffer, 'data-plugin="priority-icons"') !== false) {
+        // ob_clean() and friends discard the output, there is nothing to change
+        if (($phase & PHP_OUTPUT_HANDLER_CLEAN) !== 0) {
+            return '';
+        }
+
+        try {
+            return $this->injectAssetsIntoOutput($buffer, headers_list());
+        } catch (\Throwable $e) {
+            // The page matters more than the icons
+            error_log('Priority Icons: ' . $e->getMessage());
+            return $buffer;
+        }
+    }
+
+    /**
+     * Insert the assets before the first </head> of a staff page.
+     *
+     * @param string   $buffer  The HTML output
+     * @param string[] $headers Response headers as headers_list() returns them
+     * @return string HTML with the assets, or the unchanged output if it is no staff page
+     */
+    public function injectAssetsIntoOutput(string $buffer, array $headers = []): string
+    {
+        if ($this->assetsInjected || !$this->isChangeableResponse($headers)) {
             return $buffer;
         }
 
-        $assets = $this->buildAssetsHtml();
-
-        // Inject before </head>
-        if (stripos($buffer, '</head>') !== false) {
-            return str_ireplace('</head>', $assets . '</head>', $buffer);
+        // The staff page container, the login page does not have it
+        $position = stripos($buffer, '</head>');
+        if ($position === false || strpos($buffer, 'id="pjax-container"', $position) === false) {
+            return $buffer;
         }
 
-        // Fallback: inject before </body>
-        if (stripos($buffer, '</body>') !== false) {
-            return str_ireplace('</body>', $assets . '</body>', $buffer);
+        $page = substr_replace($buffer, $this->buildAssetsHtml(), $position, 0);
+        $this->assetsInjected = true;
+
+        return $page;
+    }
+
+    /**
+     * Check that the response is an HTML page that may change its length.
+     *
+     * @param string[] $headers Response headers as headers_list() returns them
+     */
+    private function isChangeableResponse(array $headers): bool
+    {
+        foreach ($headers as $header) {
+            [$name, $value] = array_pad(explode(':', $header, 2), 2, '');
+            $name = strtolower(trim($name));
+
+            if ($name === 'content-length' || $name === 'content-disposition') {
+                return false;
+            }
+            if ($name === 'content-type' && stripos(trim($value), 'text/html') !== 0) {
+                return false;
+            }
         }
 
-        return $buffer;
+        // Without a Content-Type header PHP sends its default, which is HTML
+        return true;
     }
 
     /**
@@ -312,8 +362,10 @@ class PriorityIconsPlugin extends Plugin
     private function buildConfigScript(): string
     {
         $config = [
-            'priorities' => $this->getEffectivePriorityMap(),
-            'debug'      => false,
+            'priorities'      => $this->getEffectivePriorityMap(),
+            'priorityColumns' => $this->getPriorityColumnIds(),
+            'priorityLabel'   => __('Priority'),
+            'debug'           => false,
         ];
 
         // JSON_HEX_TAG prevents </script> injection attacks
@@ -322,6 +374,35 @@ class PriorityIconsPlugin extends Plugin
         return '<script data-plugin="priority-icons">'
             . 'window.PriorityIconsConfig=' . $jsonConfig . ';'
             . '</script>' . "\n";
+    }
+
+    /**
+     * Get the ids of the ticket queue columns that show the priority.
+     *
+     * osTicket prints them as data-id in the queue header. Staff can rename, move and
+     * add columns, so neither heading nor position identifies them.
+     *
+     * @return int[]
+     */
+    private function getPriorityColumnIds(): array
+    {
+        $ids = [];
+        foreach (\QueueColumn::objects()->filter(['primary' => 'cdata__priority'])->values_flat('id') as $row) {
+            $ids[] = (int) $row[0];
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Check if the current request is for a page of the Staff Control Panel.
+     */
+    private function isStaffPageRequest(): bool
+    {
+        $script = $_SERVER['SCRIPT_NAME'] ?? '';
+
+        return str_starts_with($script, ROOT_PATH . 'scp/')
+            && !in_array(basename($script), self::NON_PAGE_SCRIPTS, true);
     }
 
     /**
