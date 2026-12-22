@@ -62,6 +62,8 @@
                 class: 'priority-low',
             },
         },
+        priorityColumns: [],
+        priorityLabel: 'Priority',
         debug: false,
     };
 
@@ -79,19 +81,6 @@
      * @type {RegExp}
      */
     const PRIORITY_REGEX = new RegExp(`^(${PRIORITY_NAMES.join('|')})$`);
-
-    /**
-     * Containers to scan for priority text (most specific first).
-     *
-     * @type {string[]}
-     */
-    const TARGET_CONTAINERS = [
-        'table.list.queue.tickets',
-        '.ticket_info',
-        '.ticket-info',
-        '#ticket-status',
-        '.pjax-container',
-    ];
 
     // =========================================================================
     // Utility Functions
@@ -174,12 +163,6 @@
 
         // Skip if already processed or no parent
         if (!parent || isProcessed(parent)) {
-            return false;
-        }
-
-        // Skip if parent is a script, style, or similar element
-        const tagName = parent.tagName.toLowerCase();
-        if (['script', 'style', 'textarea', 'input'].includes(tagName)) {
             return false;
         }
 
@@ -268,28 +251,98 @@
     // =========================================================================
 
     /**
-     * Main replacement function.
-     * Scans targeted containers for priority text and replaces with icons.
+     * Check if a header cell belongs to a priority column.
+     * Headings of ticket queues are free text, there the server knows the column ids.
+     * Other lists of the panel (help topics, emails) have fixed headings.
+     *
+     * @param {HTMLTableElement} table - Table of the header cell
+     * @param {HTMLTableCellElement} th - Header cell
+     * @returns {boolean} True for a priority column
      */
-    const replacePriorities = () => {
-        log('Scanning for priority text...');
+    const isPriorityColumn = (table, th) =>
+        table.classList.contains('queue')
+            ? CONFIG.priorityColumns.includes(Number(th.dataset.id))
+            : th.textContent.trim() === CONFIG.priorityLabel;
 
-        let found = false;
+    /**
+     * Find the cells of the priority columns in lists.
+     *
+     * @returns {Element[]} Table cells
+     */
+    const findColumnCells = () => {
+        const cells = [];
 
-        // Scan specific containers first (more efficient)
-        TARGET_CONTAINERS.forEach((selector) => {
-            const elements = document.querySelectorAll(selector);
-            elements.forEach((el) => {
-                walkAndReplace(el);
-                found = true;
-            });
+        document.querySelectorAll('table.list').forEach((table) => {
+            if (!table.tHead) {
+                return;
+            }
+
+            Array.from(table.tHead.rows)
+                .flatMap((row) => Array.from(row.cells))
+                .filter((th) => isPriorityColumn(table, th))
+                .forEach((th) => {
+                    Array.from(table.tBodies)
+                        .flatMap((body) => Array.from(body.rows))
+                        .forEach((row) => {
+                            if (row.cells[th.cellIndex]) {
+                                cells.push(row.cells[th.cellIndex]);
+                            }
+                        });
+                });
         });
 
-        // Fallback: scan entire body if no specific containers found
-        if (!found) {
-            log('No specific containers found, scanning body');
-            walkAndReplace(document.body);
-        }
+        return cells;
+    };
+
+    /**
+     * Find the priority field of the ticket view.
+     * Tables with custom fields are left out, their labels and values are free text.
+     *
+     * @returns {Element[]} Table cells
+     */
+    const findTicketCells = () => {
+        const label = `${CONFIG.priorityLabel}:`;
+
+        return Array.from(document.querySelectorAll('.ticket_info:not(.custom-data) tr'))
+            .filter((row) => !row.closest('#ticket-preview_container'))
+            .map((row) => Array.from(row.cells))
+            .filter(([th, td]) => th && td && th.tagName === 'TH' && th.textContent.trim() === label)
+            .map(([, td]) => td);
+    };
+
+    /**
+     * Find the priority in the ticket preview: "Ticket State: Open — High".
+     *
+     * @returns {Element[]} Span elements
+     */
+    const findPreviewSpans = () =>
+        Array.from(
+            document.querySelectorAll(
+                '#ticket-preview_container #preview > .ticket_info:first-of-type tr:first-child > td > span:nth-of-type(2)'
+            )
+        );
+
+    /**
+     * Remove the tint from cells whose icon is gone, e.g. after an inline edit.
+     */
+    const clearStaleCells = () => {
+        document.querySelectorAll('td[data-priority-cell]').forEach((td) => {
+            if (!td.querySelector('.priority-wrapper')) {
+                td.removeAttribute('data-priority-cell');
+                td.style.removeProperty('--priority-color');
+            }
+        });
+    };
+
+    /**
+     * Main replacement function.
+     * Replaces the text in priority fields only, other text can contain the same words.
+     */
+    const replacePriorities = () => {
+        log('Scanning for priority fields...');
+
+        clearStaleCells();
+        [...findColumnCells(), ...findTicketCells(), ...findPreviewSpans()].forEach(walkAndReplace);
     };
 
     /**

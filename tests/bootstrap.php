@@ -272,6 +272,55 @@ if (!class_exists('TextboxField')) {
 }
 
 // =============================================================================
+// Mock: QueueColumn Model (ticket queue columns)
+// =============================================================================
+
+if (!class_exists('QueueColumn')) {
+    class QueueColumn
+    {
+        /** @var array<int, array{id: string, primary: string}> Simulated table */
+        public static array $rows = [];
+
+        /** Simulated database error */
+        public static ?\Throwable $error = null;
+
+        /** @var array<string, string> */
+        private array $criteria = [];
+
+        public static function objects(): self
+        {
+            if (self::$error !== null) {
+                throw self::$error;
+            }
+
+            return new self();
+        }
+
+        public function filter(array $criteria): self
+        {
+            $this->criteria = $criteria;
+            return $this;
+        }
+
+        /**
+         * @return array<int, array<int, string>>
+         */
+        public function values_flat(string ...$fields): array
+        {
+            $rows = array_filter(
+                self::$rows,
+                fn(array $row): bool => array_intersect_assoc($this->criteria, $row) === $this->criteria
+            );
+
+            return array_map(
+                fn(array $row): array => array_map(fn(string $field): string => $row[$field], $fields),
+                array_values($rows)
+            );
+        }
+    }
+}
+
+// =============================================================================
 // Mock: Signal Class (kept for compatibility, no longer used by plugin)
 // =============================================================================
 
@@ -312,7 +361,8 @@ if (!class_exists('Format')) {
 if (!function_exists('__')) {
     function __(string $text): string
     {
-        return $text;
+        // Tests set translations to see which texts go through the translation
+        return $GLOBALS['testTranslations'][$text] ?? $text;
     }
 }
 

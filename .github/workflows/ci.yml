@@ -43,6 +43,30 @@ jobs:
       - name: Run PHPUnit Tests
         run: vendor/bin/phpunit --testdox --no-coverage
 
+  javascript-tests:
+    name: JavaScript Tests (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: ['20', '24']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install npm Dependencies
+        run: npm ci
+
+      - name: Run JavaScript Tests
+        run: npm test
+
   package-validation:
     name: Package Validation
     runs-on: ubuntu-latest

@@ -29,6 +29,15 @@ class PriorityIconsPluginTest extends TestCase
     {
         parent::setUp();
         $this->plugin = new \PriorityIconsPlugin(1);
+        $_SERVER['SCRIPT_NAME'] = ROOT_PATH . 'scp/tickets.php';
+        \QueueColumn::$rows = [];
+        \QueueColumn::$error = null;
+    }
+
+    protected function tearDown(): void
+    {
+        unset($_SERVER['SCRIPT_NAME'], $_SERVER['HTTP_X_REQUESTED_WITH'], $_REQUEST['a'], $GLOBALS['testTranslations']);
+        parent::tearDown();
     }
 
     // =========================================================================
@@ -84,22 +93,124 @@ class PriorityIconsPluginTest extends TestCase
     // =========================================================================
 
     #[Test]
-    public function bootstrapDoesNotThrow(): void
+    #[DataProvider('requestProvider')]
+    public function bootstrapBuffersStaffPagesOnly(string $script, bool $buffered): void
     {
-        unset($_SERVER['HTTP_X_REQUESTED_WITH']);
+        $_SERVER['SCRIPT_NAME'] = $script;
+        $levelBefore = ob_get_level();
 
         $this->plugin->bootstrap();
 
-        // Clean up ob_start() that bootstrap() initiated
-        ob_end_clean();
+        $started = ob_get_level() - $levelBefore;
+        while (ob_get_level() > $levelBefore) {
+            ob_end_clean();
+        }
 
-        $this->assertTrue(true);
+        $this->assertSame($buffered ? 1 : 0, $started);
+    }
+
+    public static function requestProvider(): array
+    {
+        return [
+            'ticket queue'          => ['/osticket/scp/tickets.php', true],
+            'dashboard'             => ['/osticket/scp/index.php', true],
+            'staff app'             => ['/osticket/scp/apps/dispatcher.php', true],
+            'staff ajax'            => ['/osticket/scp/ajax.php', false],
+            'staff cron image'      => ['/osticket/scp/autocron.php', false],
+            'staff export'          => ['/osticket/scp/export.php', false],
+            'staff logo'            => ['/osticket/scp/logo.php', false],
+            'file download'         => ['/osticket/file.php', false],
+            'client portal'         => ['/osticket/index.php', false],
+            'api'                   => ['/osticket/api/http.php', false],
+            'scp outside helpdesk'  => ['/scp/osticket/index.php', false],
+            'command line'          => ['cron.php', false],
+            'no script name'        => ['', false],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('actionProvider')]
+    public function bootstrapSkipsActionsThatSendAFile(mixed $action, bool $buffered): void
+    {
+        $_REQUEST['a'] = $action;
+        $levelBefore = ob_get_level();
+
+        $this->plugin->bootstrap();
+
+        $started = ob_get_level() - $levelBefore;
+        while (ob_get_level() > $levelBefore) {
+            ob_end_clean();
+        }
+
+        $this->assertSame($buffered ? 1 : 0, $started);
+    }
+
+    public static function actionProvider(): array
+    {
+        return [
+            'zip'          => ['zip', false],
+            'export'       => ['export', false],
+            'export, case' => ['Export', false],
+            'print'        => ['print', false],
+            'open'         => ['open', true],
+            'not a string' => [['zip'], true],
+        ];
+    }
+
+    #[Test]
+    public function pageIsSentUnchangedIfTheAssetsCannotBeBuilt(): void
+    {
+        \QueueColumn::$error = new \RuntimeException('no database');
+        $errorLog = (string) ini_set('error_log', '/dev/null');
+
+        ob_start();
+        $this->plugin->bootstrap();
+        echo $this->staffPage();
+        ob_end_flush();
+        $result = ob_get_clean();
+        ini_set('error_log', $errorLog);
+
+        $this->assertSame($this->staffPage(), $result);
+    }
+
+    #[Test]
+    public function bootstrapStartsOneBufferForSeveralInstances(): void
+    {
+        $levelBefore = ob_get_level();
+
+        $this->plugin->bootstrap();
+        $this->plugin->bootstrap();
+
+        $started = ob_get_level() - $levelBefore;
+        while (ob_get_level() > $levelBefore) {
+            ob_end_clean();
+        }
+
+        $this->assertSame(1, $started);
+    }
+
+    #[Test]
+    public function staffPageGetsAssetsThroughTheBuffer(): void
+    {
+        $page = $this->staffPage();
+
+        ob_start();
+        $this->plugin->bootstrap();
+        echo $this->staffPage('discarded');
+        ob_clean();
+        echo $page;
+        ob_end_flush();
+        $result = (string) ob_get_clean();
+
+        $this->assertStringNotContainsString('discarded', $result);
+        $this->assertSame(1, substr_count($result, '<style data-plugin="priority-icons">'));
+        $this->assertStringEndsWith('</html>', $result);
     }
 
     #[Test]
     public function bootstrapSkipsAjaxRequests(): void
     {
-        $_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+        $_SERVER['HTTP_X_REQUESTED_WITH'] = 'xmlhttprequest';
         $levelBefore = ob_get_level();
 
         $this->plugin->bootstrap();
@@ -134,7 +245,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function injectAssetsInjectsBeforeHeadClose(): void
     {
-        $html = '<html><head><title>Test</title></head><body></body></html>';
+        $html = $this->staffPage();
 
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
@@ -143,23 +254,79 @@ class PriorityIconsPluginTest extends TestCase
     }
 
     #[Test]
-    public function injectAssetsFallsBackToBodyClose(): void
+    public function injectAssetsChangesOnlyTheFirstHeadClose(): void
     {
-        $html = '<html><body><p>No head tag</p></body></html>';
+        $html = $this->staffPage('<pre></head></pre>');
 
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
-        $this->assertStringContainsString('data-plugin="priority-icons"', $result);
+        $this->assertSame(1, substr_count($result, '<style data-plugin="priority-icons">'));
+        $this->assertStringContainsString('<pre></head></pre>', $result);
     }
 
     #[Test]
-    public function injectAssetsPreventsDoubleInjection(): void
+    public function injectAssetsRunsOncePerRequest(): void
     {
-        $html = '<html><head><style data-plugin="priority-icons"></style></head><body></body></html>';
+        $this->plugin->injectAssetsIntoOutput($this->staffPage());
 
-        $result = $this->plugin->injectAssetsIntoOutput($html);
+        $this->assertSame($this->staffPage(), $this->plugin->injectAssetsIntoOutput($this->staffPage()));
+    }
 
-        $this->assertEquals($html, $result, 'Should not inject twice');
+    #[Test]
+    public function pageTextDoesNotAffectInjection(): void
+    {
+        $html = $this->staffPage('<p>data-plugin="priority-icons"</p>');
+
+        $this->assertStringContainsString(
+            '<style data-plugin="priority-icons">',
+            $this->plugin->injectAssetsIntoOutput($html)
+        );
+    }
+
+    #[Test]
+    public function headCloseIsFoundInUpperCase(): void
+    {
+        $html = str_replace('</head>', '</HEAD>', $this->staffPage());
+
+        $this->assertNotSame($html, $this->plugin->injectAssetsIntoOutput($html));
+    }
+
+    #[Test]
+    public function containerIsExpectedAfterTheHead(): void
+    {
+        $html = '<html><head><meta content=\'id="pjax-container"\'></head><body></body></html>';
+
+        $this->assertSame($html, $this->plugin->injectAssetsIntoOutput($html));
+    }
+
+    #[Test]
+    public function loginPageStaysUnchanged(): void
+    {
+        $html = '<html><head></head><body id="loginBody"></body></html>';
+
+        $this->assertSame($html, $this->plugin->injectAssetsIntoOutput($html));
+    }
+
+    #[Test]
+    #[DataProvider('headerProvider')]
+    public function onlyHtmlPagesAreChanged(array $headers, bool $changed): void
+    {
+        $result = $this->plugin->injectAssetsIntoOutput($this->staffPage(), $headers);
+
+        $this->assertSame($changed, $result !== $this->staffPage());
+    }
+
+    public static function headerProvider(): array
+    {
+        return [
+            'no headers'       => [[], true],
+            'html'             => [['X-Powered-By: PHP', 'Content-Type: text/html; charset=UTF-8'], true],
+            'html, odd case'   => [['content-type:TEXT/HTML'], true],
+            'csv'              => [['Content-Type: text/csv'], false],
+            'pdf'              => [['Content-type: application/pdf'], false],
+            'html as download' => [['Content-Type: text/html', 'Content-Disposition: attachment; filename=a.html'], false],
+            'fixed length'     => [['Content-Type: text/html', 'Content-Length: 588'], false],
+        ];
     }
 
     #[Test]
@@ -179,7 +346,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function injectedAssetsContainInlineCss(): void
     {
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         $this->assertStringContainsString('<style data-plugin="priority-icons">', $result);
@@ -189,7 +356,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function injectedAssetsContainInlineJs(): void
     {
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         $this->assertStringContainsString('<script data-plugin="priority-icons">', $result);
@@ -198,7 +365,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function injectedAssetsContainConfigScript(): void
     {
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         $this->assertStringContainsString('window.PriorityIconsConfig=', $result);
@@ -212,7 +379,7 @@ class PriorityIconsPluginTest extends TestCase
     #[DataProvider('standardPriorityProvider')]
     public function configContainsPriority(string $priority): void
     {
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         $config = $this->extractConfig($result);
@@ -239,7 +406,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function priorityColorsAreValidHex(): void
     {
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         $config = $this->extractConfig($result);
@@ -251,6 +418,23 @@ class PriorityIconsPluginTest extends TestCase
                 "$name should have a valid 6-digit hex color"
             );
         }
+    }
+
+    #[Test]
+    public function configNamesThePriorityColumnsAndLabel(): void
+    {
+        \QueueColumn::$rows = [
+            ['id' => '5', 'primary' => 'cdata__priority'],
+            ['id' => '4', 'primary' => 'cdata__subject'],
+            ['id' => '23', 'primary' => 'cdata__priority'],
+        ];
+
+        $GLOBALS['testTranslations'] = ['Priority' => 'Priorität'];
+
+        $config = $this->extractConfig($this->plugin->injectAssetsIntoOutput($this->staffPage()));
+
+        $this->assertSame([5, 23], $config['priorityColumns']);
+        $this->assertSame('Priorität', $config['priorityLabel']);
     }
 
     // =========================================================================
@@ -268,7 +452,7 @@ class PriorityIconsPluginTest extends TestCase
         $instance = new \PluginInstance(1, 1, $config);
         $this->plugin->setTestActiveInstances([$instance]);
 
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         $cfg = $this->extractConfig($result);
@@ -290,7 +474,7 @@ class PriorityIconsPluginTest extends TestCase
         $instance = new \PluginInstance(1, 1, $config);
         $this->plugin->setTestActiveInstances([$instance]);
 
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         $cfg = $this->extractConfig($result);
@@ -305,7 +489,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function configJsonUsesSecureEncoding(): void
     {
-        $html = '<html><head></head><body></body></html>';
+        $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
 
         // Extract only the config JSON (not the full JS that has </script> closing tags)
@@ -319,6 +503,15 @@ class PriorityIconsPluginTest extends TestCase
     // =========================================================================
     // Helpers
     // =========================================================================
+
+    /**
+     * Minimal page as osTicket's staff header renders it
+     */
+    private function staffPage(string $content = ''): string
+    {
+        return '<html><head><title>Test</title></head><body><div id="pjax-container" class="">'
+            . $content . '</div></body></html>';
+    }
 
     /**
      * Extract PriorityIconsConfig from injected HTML

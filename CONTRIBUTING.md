@@ -47,13 +47,17 @@ assets/
 # Run all tests
 ./vendor/bin/phpunit
 
+# JavaScript tests (Node.js 20.19 or higher)
+npm ci
+npm test
+
 # Static analysis
 ./vendor/bin/phpstan analyse
 ```
 
 ## CI
 
-GitHub Actions on push/PR to main: PHPUnit + PHPStan.
+GitHub Actions on push/PR to main: PHPUnit and the JavaScript tests.
 
 ## Commits
 
