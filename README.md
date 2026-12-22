@@ -135,7 +135,7 @@ Three built-in styles via admin config:
 2. Check browser console for JavaScript errors
 3. Ensure assets are accessible (check `.htaccess`)
 4. Clear browser cache
-5. After adding a priority column to a ticket queue, reload the page once (F5)
+5. After adding a priority column to a ticket queue, or after a failed export or print, reload the page once (F5)
 6. Only the built-in priority field gets icons, custom form fields of the type "Priority Level" stay text
 
 ### Icons Appear Twice

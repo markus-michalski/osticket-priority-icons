@@ -121,6 +121,7 @@ test('dynamic content: a queue loaded later gets icons once', async () => {
     doc.body.appendChild(doc.createElement('p'));
     await settle();
     assert.deepEqual(icons(doc), ['Normal']);
+    assert.equal(doc.querySelectorAll('[data-priority-cell]').length, 1);
 });
 
 test('editors, dropdowns and other text stay unchanged', async () => {
@@ -143,14 +144,18 @@ test('icon: has the configured color and keeps the name for screen readers', asy
     assert.equal(wrapper.querySelector('.sr-only').textContent, 'High');
 });
 
-test('ticket view: uses the translated label', async () => {
+test('ticket view and lists: use the translated label', async () => {
     const config = {
         ...CONFIG,
         priorities: { Hoch: entry('high', '#fd7e14') },
         priorityLabel: 'Priorität',
     };
-    const doc = await load('<table class="ticket_info"><tr><th>Priorität:</th><td>Hoch</td></tr></table>', config);
-    assert.deepEqual(icons(doc), ['Hoch']);
+    const doc = await load(
+        '<table class="ticket_info"><tr><th>Priorität:</th><td>Hoch</td></tr></table>' +
+            '<table class="list"><thead><tr><th>Priorität</th></tr></thead><tbody><tr><td>Hoch</td></tr></tbody></table>',
+        config
+    );
+    assert.deepEqual(icons(doc), ['Hoch', 'Hoch']);
 });
 
 test('ticket view: removes the tint when the new priority has no icon', async () => {
@@ -179,6 +184,13 @@ test('admin lists: replaces the column with the priority heading', async () => {
         </table>
         <table><thead><tr><th>Priority</th></tr></thead><tbody><tr><td>High</td></tr></tbody></table>`);
     assert.deepEqual(icons(doc), ['Low']);
+});
+
+test('lists without a header do not stop the scan', async () => {
+    const doc = await load(
+        '<table class="list"><tbody><tr><td>x</td></tr></tbody></table>' + queue([['x', 'y', 'Normal']])
+    );
+    assert.deepEqual(icons(doc), ['Normal']);
 });
 
 test('PJAX: scans again when the navigation ends', async () => {

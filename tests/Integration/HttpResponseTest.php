@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  * unit tests cannot show that the plugin respects them.
  */
 #[CoversNothing]
-#[Group('unit')]
+#[Group('integration')]
 class HttpResponseTest extends TestCase
 {
     private const PAGE = '<html><head></head><body><div id="pjax-container"></div></body></html>';

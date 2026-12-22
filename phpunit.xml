@@ -75,6 +75,7 @@
     <groups>
         <include>
             <group>unit</group>
+            <group>integration</group>
         </include>
     </groups>
 </phpunit>

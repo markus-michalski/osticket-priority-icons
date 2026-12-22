@@ -47,7 +47,7 @@ assets/
 # Run all tests
 ./vendor/bin/phpunit
 
-# JavaScript tests (Node.js 20 or higher)
+# JavaScript tests (Node.js 20.19 or higher)
 npm ci
 npm test
 
