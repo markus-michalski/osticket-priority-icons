@@ -97,6 +97,12 @@ class PriorityIconsPlugin extends Plugin
      */
     private const NON_PAGE_SCRIPTS = ['ajax.php', 'autocron.php', 'export.php', 'logo.php'];
 
+    /**
+     * Values of the "a" parameter that make a staff page send a file. The buffer would
+     * hold the complete file in memory before its headers can be checked.
+     */
+    private const DOWNLOAD_ACTIONS = ['export', 'print', 'zip'];
+
     /** osTicket calls bootstrap() once per active instance, one buffer is enough */
     private bool $bufferStarted = false;
 
@@ -400,9 +406,11 @@ class PriorityIconsPlugin extends Plugin
     private function isStaffPageRequest(): bool
     {
         $script = $_SERVER['SCRIPT_NAME'] ?? '';
+        $action = $_REQUEST['a'] ?? '';
 
         return str_starts_with($script, ROOT_PATH . 'scp/')
-            && !in_array(basename($script), self::NON_PAGE_SCRIPTS, true);
+            && !in_array(basename($script), self::NON_PAGE_SCRIPTS, true)
+            && !(is_string($action) && in_array(strtolower($action), self::DOWNLOAD_ACTIONS, true));
     }
 
     /**

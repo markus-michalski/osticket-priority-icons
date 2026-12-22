@@ -22,9 +22,9 @@ const CONFIG = {
 };
 
 /** Load the script into a page and wait until it has initialized. */
-const load = async (body, config = CONFIG) => {
+const load = async (body, config = CONFIG, head = '') => {
     const dom = new JSDOM(
-        `<!DOCTYPE html><html><head><script>window.PriorityIconsConfig=${JSON.stringify(config)};</script>` +
+        `<!DOCTYPE html><html><head>${head}<script>window.PriorityIconsConfig=${JSON.stringify(config)};</script>` +
             `<script>${SCRIPT}</script></head><body><div id="pjax-container">${body}</div></body></html>`,
         { runScripts: 'dangerously' }
     );
@@ -49,7 +49,7 @@ const queue = (rows, { checkbox = true } = {}) => `
                     `<td style="background-color:#fee"><div style="background-color:#fee">${priority}</div></td></tr>`
             )
             .join('')}</tbody>
-        <tfoot><tr><td colspan="4">Select</td></tr></tfoot>
+        <tfoot><tr>${'<td>High</td>'.repeat(checkbox ? 4 : 3)}</tr></tfoot>
     </table>`;
 
 const icons = (doc) => [...doc.querySelectorAll('.priority-wrapper')].map((el) => el.dataset.priorityIcon);
@@ -79,6 +79,8 @@ test('ticket view: replaces the priority field, editable or not', async () => {
         const doc = await load(`
             <table class="ticket_info"><tr><td><table>
                 <tr><th>Status:</th><td>Normal</td></tr>
+                <tr><th>Priority reason:</th><td>Normal</td></tr>
+                <tr><td>Priority:</td><td>Normal</td></tr>
                 <tr><th>Priority:</th><td>${value}</td></tr>
             </table></td></tr></table>
             <table class="ticket_info custom-data"><tr><th>Priority:</th><td>Low</td></tr></table>`);
@@ -115,6 +117,8 @@ test('dynamic content: a queue loaded later gets icons once', async () => {
     const doc = await load('');
     doc.getElementById('pjax-container').innerHTML = queue([['Low', 'x', 'Normal']]);
     await settle();
+    assert.deepEqual(icons(doc), ['Normal']);
+    doc.body.appendChild(doc.createElement('p'));
     await settle();
     assert.deepEqual(icons(doc), ['Normal']);
 });
@@ -130,4 +134,61 @@ test('editors, dropdowns and other text stay unchanged', async () => {
     await settle();
     assert.deepEqual(icons(doc), []);
     assert.equal(doc.getElementById('pjax-container').innerHTML, before.replace('<p>High</p>', '<p>High</p><p>Normal</p>'));
+});
+
+test('icon: has the configured color and keeps the name for screen readers', async () => {
+    const doc = await load(queue([['x', 'y', 'High']]));
+    const wrapper = doc.querySelector('.priority-wrapper');
+    assert.equal(wrapper.querySelector('.priority-icon').style.getPropertyValue('--priority-color'), '#fd7e14');
+    assert.equal(wrapper.querySelector('.sr-only').textContent, 'High');
+});
+
+test('ticket view: uses the translated label', async () => {
+    const config = {
+        ...CONFIG,
+        priorities: { Hoch: entry('high', '#fd7e14') },
+        priorityLabel: 'Priorität',
+    };
+    const doc = await load('<table class="ticket_info"><tr><th>Priorität:</th><td>Hoch</td></tr></table>', config);
+    assert.deepEqual(icons(doc), ['Hoch']);
+});
+
+test('ticket view: removes the tint when the new priority has no icon', async () => {
+    const doc = await load(
+        '<table class="ticket_info"><tr><th>Priority:</th><td><span id="field_22">High</span></td></tr></table>'
+    );
+    doc.getElementById('field_22').innerHTML = 'Urgent';
+    await settle();
+    const td = doc.querySelector('td');
+    assert.equal(td.hasAttribute('data-priority-cell'), false);
+    assert.equal(td.style.getPropertyValue('--priority-color'), '');
+});
+
+test('admin lists: replaces the column with the priority heading', async () => {
+    const doc = await load(`
+        <table class="list">
+            <thead>
+                <tr><td colspan="3">Sort</td></tr>
+                <tr><th></th><th>Topic</th><th><a href="#">Priority</a></th></tr>
+            </thead>
+            <tbody><tr><td></td><td>High</td><td>Low</td></tr></tbody>
+        </table>
+        <table class="list">
+            <thead><tr><th data-id="5">Task</th></tr></thead>
+            <tbody><tr><td>High</td></tr></tbody>
+        </table>
+        <table><thead><tr><th>Priority</th></tr></thead><tbody><tr><td>High</td></tr></tbody></table>`);
+    assert.deepEqual(icons(doc), ['Low']);
+});
+
+test('PJAX: scans again when the navigation ends', async () => {
+    const stub = '<script>window.jQuery=()=>({on:(name,handler)=>{window.handlers={[name]:handler}}});</script>';
+    const doc = await load(queue([['x', 'y', 'Urgent']]), CONFIG, stub);
+    // Changing the text of an existing node does not trigger the observer
+    doc.querySelector('td div').firstChild.data = 'High';
+    await settle();
+    assert.deepEqual(icons(doc), []);
+    doc.defaultView.handlers['pjax:end']();
+    await settle();
+    assert.deepEqual(icons(doc), ['High']);
 });

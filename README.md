@@ -72,7 +72,7 @@ After installation, configure the plugin in Admin Panel > Manage > Plugins > Pri
 
 1. On pages of the Staff Control Panel, the plugin adds its CSS and JavaScript inline before `</head>`
 2. Downloads, AJAX responses, login pages and the client portal are not changed
-3. JavaScript looks up the priority column of ticket queues, the priority field of the ticket view and the ticket preview
+3. JavaScript looks up the priority column of ticket queues, the priority field of the ticket view, the ticket preview and the priority column of the help topic and email lists
 4. The priority name in these fields is replaced with an icon
 5. MutationObserver re-scans after PJAX navigation
 
@@ -135,6 +135,8 @@ Three built-in styles via admin config:
 2. Check browser console for JavaScript errors
 3. Ensure assets are accessible (check `.htaccess`)
 4. Clear browser cache
+5. After adding a priority column to a ticket queue, reload the page once (F5)
+6. Only the built-in priority field gets icons, custom form fields of the type "Priority Level" stay text
 
 ### Icons Appear Twice
 
@@ -168,11 +170,12 @@ npm test
 osticket-priority-icons/
 ├── assets/               # Static assets
 ├── docs/                 # Documentation
-├── tests/                # PHPUnit tests
+├── tests/                # PHPUnit and JavaScript tests
 ├── class.PriorityIconsPlugin.php
 ├── config.php
 ├── plugin.php
 ├── composer.json
+├── package.json
 └── phpunit.xml
 ```
 

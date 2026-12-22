@@ -281,11 +281,18 @@ if (!class_exists('QueueColumn')) {
         /** @var array<int, array{id: string, primary: string}> Simulated table */
         public static array $rows = [];
 
+        /** Simulated database error */
+        public static ?\Throwable $error = null;
+
         /** @var array<string, string> */
         private array $criteria = [];
 
         public static function objects(): self
         {
+            if (self::$error !== null) {
+                throw self::$error;
+            }
+
             return new self();
         }
 
@@ -354,7 +361,8 @@ if (!class_exists('Format')) {
 if (!function_exists('__')) {
     function __(string $text): string
     {
-        return $text;
+        // Tests set translations to see which texts go through the translation
+        return $GLOBALS['testTranslations'][$text] ?? $text;
     }
 }
 

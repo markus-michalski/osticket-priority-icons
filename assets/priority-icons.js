@@ -251,32 +251,44 @@
     // =========================================================================
 
     /**
-     * Find the priority cells of the ticket queues.
-     * The header cells carry the column id, the server knows which ids show the priority.
+     * Check if a header cell belongs to a priority column.
+     * Headings of ticket queues are free text, there the server knows the column ids.
+     * Other lists of the panel (help topics, emails) have fixed headings.
+     *
+     * @param {HTMLTableElement} table - Table of the header cell
+     * @param {HTMLTableCellElement} th - Header cell
+     * @returns {boolean} True for a priority column
+     */
+    const isPriorityColumn = (table, th) =>
+        table.classList.contains('queue')
+            ? CONFIG.priorityColumns.includes(Number(th.dataset.id))
+            : th.textContent.trim() === CONFIG.priorityLabel;
+
+    /**
+     * Find the cells of the priority columns in lists.
      *
      * @returns {Element[]} Table cells
      */
-    const findQueueCells = () => {
+    const findColumnCells = () => {
         const cells = [];
 
-        document.querySelectorAll('table.list.queue.tickets').forEach((table) => {
-            const head = table.tHead && table.tHead.rows[0];
-            if (!head) {
+        document.querySelectorAll('table.list').forEach((table) => {
+            if (!table.tHead) {
                 return;
             }
 
-            Array.from(head.cells).forEach((th, index) => {
-                if (!CONFIG.priorityColumns.includes(Number(th.dataset.id))) {
-                    return;
-                }
-                Array.from(table.tBodies).forEach((body) => {
-                    Array.from(body.rows).forEach((row) => {
-                        if (row.cells[index]) {
-                            cells.push(row.cells[index]);
-                        }
-                    });
+            Array.from(table.tHead.rows)
+                .flatMap((row) => Array.from(row.cells))
+                .filter((th) => isPriorityColumn(table, th))
+                .forEach((th) => {
+                    Array.from(table.tBodies)
+                        .flatMap((body) => Array.from(body.rows))
+                        .forEach((row) => {
+                            if (row.cells[th.cellIndex]) {
+                                cells.push(row.cells[th.cellIndex]);
+                            }
+                        });
                 });
-            });
         });
 
         return cells;
@@ -311,13 +323,26 @@
         );
 
     /**
+     * Remove the tint from cells whose icon is gone, e.g. after an inline edit.
+     */
+    const clearStaleCells = () => {
+        document.querySelectorAll('td[data-priority-cell]').forEach((td) => {
+            if (!td.querySelector('.priority-wrapper')) {
+                td.removeAttribute('data-priority-cell');
+                td.style.removeProperty('--priority-color');
+            }
+        });
+    };
+
+    /**
      * Main replacement function.
      * Replaces the text in priority fields only, other text can contain the same words.
      */
     const replacePriorities = () => {
         log('Scanning for priority fields...');
 
-        [...findQueueCells(), ...findTicketCells(), ...findPreviewSpans()].forEach(walkAndReplace);
+        clearStaleCells();
+        [...findColumnCells(), ...findTicketCells(), ...findPreviewSpans()].forEach(walkAndReplace);
     };
 
     /**

@@ -31,11 +31,12 @@ class PriorityIconsPluginTest extends TestCase
         $this->plugin = new \PriorityIconsPlugin(1);
         $_SERVER['SCRIPT_NAME'] = ROOT_PATH . 'scp/tickets.php';
         \QueueColumn::$rows = [];
+        \QueueColumn::$error = null;
     }
 
     protected function tearDown(): void
     {
-        unset($_SERVER['SCRIPT_NAME'], $_SERVER['HTTP_X_REQUESTED_WITH']);
+        unset($_SERVER['SCRIPT_NAME'], $_SERVER['HTTP_X_REQUESTED_WITH'], $_REQUEST['a'], $GLOBALS['testTranslations']);
         parent::tearDown();
     }
 
@@ -128,6 +129,51 @@ class PriorityIconsPluginTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('actionProvider')]
+    public function bootstrapSkipsActionsThatSendAFile(mixed $action, bool $buffered): void
+    {
+        $_REQUEST['a'] = $action;
+        $levelBefore = ob_get_level();
+
+        $this->plugin->bootstrap();
+
+        $started = ob_get_level() - $levelBefore;
+        while (ob_get_level() > $levelBefore) {
+            ob_end_clean();
+        }
+
+        $this->assertSame($buffered ? 1 : 0, $started);
+    }
+
+    public static function actionProvider(): array
+    {
+        return [
+            'zip'          => ['zip', false],
+            'export'       => ['export', false],
+            'export, case' => ['Export', false],
+            'print'        => ['print', false],
+            'open'         => ['open', true],
+            'not a string' => [['zip'], true],
+        ];
+    }
+
+    #[Test]
+    public function pageIsSentUnchangedIfTheAssetsCannotBeBuilt(): void
+    {
+        \QueueColumn::$error = new \RuntimeException('no database');
+        $errorLog = (string) ini_set('error_log', '/dev/null');
+
+        ob_start();
+        $this->plugin->bootstrap();
+        echo $this->staffPage();
+        ob_end_flush();
+        $result = ob_get_clean();
+        ini_set('error_log', $errorLog);
+
+        $this->assertSame($this->staffPage(), $result);
+    }
+
+    #[Test]
     public function bootstrapStartsOneBufferForSeveralInstances(): void
     {
         $levelBefore = ob_get_level();
@@ -150,7 +196,7 @@ class PriorityIconsPluginTest extends TestCase
 
         ob_start();
         $this->plugin->bootstrap();
-        echo 'discarded</head>';
+        echo $this->staffPage('discarded');
         ob_clean();
         echo $page;
         ob_end_flush();
@@ -164,7 +210,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function bootstrapSkipsAjaxRequests(): void
     {
-        $_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+        $_SERVER['HTTP_X_REQUESTED_WITH'] = 'xmlhttprequest';
         $levelBefore = ob_get_level();
 
         $this->plugin->bootstrap();
@@ -235,6 +281,22 @@ class PriorityIconsPluginTest extends TestCase
             '<style data-plugin="priority-icons">',
             $this->plugin->injectAssetsIntoOutput($html)
         );
+    }
+
+    #[Test]
+    public function headCloseIsFoundInUpperCase(): void
+    {
+        $html = str_replace('</head>', '</HEAD>', $this->staffPage());
+
+        $this->assertNotSame($html, $this->plugin->injectAssetsIntoOutput($html));
+    }
+
+    #[Test]
+    public function containerIsExpectedAfterTheHead(): void
+    {
+        $html = '<html><head><meta content=\'id="pjax-container"\'></head><body></body></html>';
+
+        $this->assertSame($html, $this->plugin->injectAssetsIntoOutput($html));
     }
 
     #[Test]
@@ -367,10 +429,12 @@ class PriorityIconsPluginTest extends TestCase
             ['id' => '23', 'primary' => 'cdata__priority'],
         ];
 
+        $GLOBALS['testTranslations'] = ['Priority' => 'Priorität'];
+
         $config = $this->extractConfig($this->plugin->injectAssetsIntoOutput($this->staffPage()));
 
         $this->assertSame([5, 23], $config['priorityColumns']);
-        $this->assertSame('Priority', $config['priorityLabel']);
+        $this->assertSame('Priorität', $config['priorityLabel']);
     }
 
     // =========================================================================

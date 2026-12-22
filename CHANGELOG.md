@@ -10,10 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Load the assets only on pages of the Staff Control Panel
 - Read the priority columns of ticket queues from osTicket
+- Custom form fields of the type "Priority Level" are shown as text
 
 ### Fixed
 - Leave attachments, exports and other downloads unchanged, large files download again
 - Replace priority names only in priority fields, other columns, editors and dropdowns keep their text
+- Remove the cell color when a ticket gets a priority without an icon
 
 ## [1.0.3] - 2026-02-03
 
