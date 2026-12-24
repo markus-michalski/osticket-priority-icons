@@ -99,9 +99,10 @@ class PriorityIconsPlugin extends Plugin
     }
 
     /**
-     * Staff scripts that deliver something else than a page.
+     * Staff scripts that deliver something else than a page. ajax.php is not listed, plugins
+     * serve complete pages through it. PJAX links on them do not load the assets later.
      */
-    private const NON_PAGE_SCRIPTS = ['ajax.php', 'autocron.php', 'export.php', 'logo.php'];
+    private const NON_PAGE_SCRIPTS = ['autocron.php', 'export.php', 'logo.php'];
 
     /**
      * Values of the "a" parameter that make a staff page send a file. The buffer would

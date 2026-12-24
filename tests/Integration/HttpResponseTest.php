@@ -42,6 +42,11 @@ class HttpResponseTest extends TestCase
             '<style data-plugin="priority-icons">',
             $this->get($url . 'scp/tickets.php')
         );
+        $this->assertStringContainsString(
+            '<style data-plugin="priority-icons">',
+            $this->get($url . 'scp/ajax.php')
+        );
+        $this->assertSame(self::PAGE, $this->get($url . 'scp/ajax.php?response=json'));
         $this->assertSame(self::PAGE, $this->get($url . 'index.php'));
         $this->assertSame(self::PAGE, $this->get($url . 'scp/tickets.php?response=attachment'));
         $this->assertSame(64 * 1024 * 1024, strlen($this->get($url . 'scp/tickets.php?a=zip&response=large')));

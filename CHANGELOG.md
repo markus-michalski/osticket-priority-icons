@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
-- Nothing yet
+- Icons are missing after PJAX navigation from pages that plugins serve through `scp/ajax.php`
 
 ### Security
 - Nothing yet
