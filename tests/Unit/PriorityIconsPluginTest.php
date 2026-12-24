@@ -32,6 +32,7 @@ class PriorityIconsPluginTest extends TestCase
         $_SERVER['SCRIPT_NAME'] = ROOT_PATH . 'scp/tickets.php';
         \QueueColumn::$rows = [];
         \QueueColumn::$error = null;
+        \PluginConfig::$table = [];
     }
 
     protected function tearDown(): void
@@ -70,22 +71,56 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function enableCreatesInstanceForSingleton(): void
     {
-        $this->plugin->setNumInstances(0);
-
         $result = $this->plugin->enable();
 
         $this->assertNull($result, 'enable() should return null on success');
-        $this->assertEquals(1, $this->plugin->getNumInstances());
+        $this->assertCount(1, $this->plugin->getActiveInstances());
+    }
+
+    #[Test]
+    public function enableStoresTheDefaultSettings(): void
+    {
+        $this->plugin->enable();
+
+        $this->assertSame(
+            [
+                'enabled'         => '1',
+                'show_tooltip'    => '1',
+                'icon_style'      => '{"circle":"Filled Circle"}',
+                'color_emergency' => '#dc3545',
+                'color_high'      => '#fd7e14',
+                'color_normal'    => '#ffc107',
+                'color_low'       => '#28a745',
+            ],
+            \PluginConfig::$table['plugin.1.instance.1']
+        );
+    }
+
+    #[Test]
+    public function iconsAppearRightAfterEnable(): void
+    {
+        $this->plugin->enable();
+        $levelBefore = ob_get_level();
+
+        $this->plugin->bootstrap();
+
+        $started = ob_get_level() - $levelBefore;
+        while (ob_get_level() > $levelBefore) {
+            ob_end_clean();
+        }
+
+        $this->assertSame(1, $started);
     }
 
     #[Test]
     public function enableSkipsIfInstanceExists(): void
     {
-        $this->plugin->setNumInstances(1);
+        $this->addInstance(['color_low' => '#00ff00']);
 
         $this->plugin->enable();
 
-        $this->assertEquals(1, $this->plugin->getNumInstances());
+        $this->assertSame(1, $this->plugin->getNumInstances());
+        $this->assertSame('#00ff00', \PluginConfig::$table['plugin.1.instance.1']['color_low']);
     }
 
     // =========================================================================
@@ -225,11 +260,7 @@ class PriorityIconsPluginTest extends TestCase
     {
         unset($_SERVER['HTTP_X_REQUESTED_WITH']);
 
-        $config = new \PriorityIconsConfig();
-        $config->set('enabled', false);
-
-        $instance = new \PluginInstance(1, 1, $config);
-        $this->plugin->setTestActiveInstances([$instance]);
+        $this->addInstance(['enabled' => false]);
 
         $levelBefore = ob_get_level();
 
@@ -444,13 +475,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function configColorsOverrideDefaults(): void
     {
-        $config = new \PriorityIconsConfig();
-        $config->set('enabled', true);
-        $config->set('color_emergency', '#ff0000');
-        $config->set('color_low', '#00ff00');
-
-        $instance = new \PluginInstance(1, 1, $config);
-        $this->plugin->setTestActiveInstances([$instance]);
+        $this->addInstance(['color_emergency' => '#ff0000', 'color_low' => '#00ff00']);
 
         $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
@@ -467,12 +492,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function invalidColorIsIgnored(): void
     {
-        $config = new \PriorityIconsConfig();
-        $config->set('enabled', true);
-        $config->set('color_emergency', 'not-a-color');
-
-        $instance = new \PluginInstance(1, 1, $config);
-        $this->plugin->setTestActiveInstances([$instance]);
+        $this->addInstance(['color_emergency' => 'not-a-color']);
 
         $html = $this->staffPage();
         $result = $this->plugin->injectAssetsIntoOutput($html);
@@ -503,6 +523,20 @@ class PriorityIconsPluginTest extends TestCase
     // =========================================================================
     // Helpers
     // =========================================================================
+
+    /**
+     * Active instance with the default settings except for the given ones
+     *
+     * @param array<string, mixed> $settings
+     */
+    private function addInstance(array $settings = []): void
+    {
+        $errors = [];
+        $vars = $settings + ['name' => 'Test', 'isactive' => 1];
+        $defaults = (new \PriorityIconsConfig(null))->getInfo();
+
+        $this->assertInstanceOf(\PluginInstance::class, $this->plugin->addInstance($vars + $defaults, $errors));
+    }
 
     /**
      * Minimal page as osTicket's staff header renders it

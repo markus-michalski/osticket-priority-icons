@@ -29,28 +29,24 @@ if (!class_exists('Plugin')) {
     {
         public $config_class = null;
 
-        protected int|string $id;
+        /** @var PluginConfig|null Side-loaded instance config or config of a new instance */
+        public $config = null;
 
-        /** @var PluginConfig|null */
-        protected $config = null;
+        private int $id;
 
-        /** @var array Simulated active instances */
-        private array $activeInstances = [];
-
-        /** @var int */
-        private int $numInstances = 0;
-
-        /** @var string */
         private string $name = 'Test Plugin';
 
-        public function __construct(int|string $id)
+        /** @var PluginInstance[] */
+        private array $instances = [];
+
+        public function __construct(int $id)
         {
             $this->id = $id;
         }
 
         abstract public function bootstrap(): void;
 
-        public function getId(): int|string
+        public function getId(): int
         {
             return $this->id;
         }
@@ -60,7 +56,8 @@ if (!class_exists('Plugin')) {
             return $this->name;
         }
 
-        public function setName(string $name): void
+        /** Test helper: change the name from plugin.php */
+        public function setTestName(string $name): void
         {
             $this->name = $name;
         }
@@ -72,31 +69,15 @@ if (!class_exists('Plugin')) {
 
         public function getNumInstances(): int
         {
-            return $this->numInstances;
-        }
-
-        public function setNumInstances(int $count): void
-        {
-            $this->numInstances = $count;
-        }
-
-        public function addInstance(array $vars, array &$errors = []): bool
-        {
-            $this->numInstances++;
-            return true;
-        }
-
-        public function getConfig(): ?PluginConfig
-        {
-            return $this->config;
+            return count($this->instances);
         }
 
         /**
-         * Set config for testing (bypasses real DB lookup)
+         * @return PluginInstance[]
          */
-        public function setTestConfig(?PluginConfig $config): void
+        public function getInstances(): array
         {
-            $this->config = $config;
+            return $this->instances;
         }
 
         /**
@@ -104,21 +85,36 @@ if (!class_exists('Plugin')) {
          */
         public function getActiveInstances(): array
         {
-            return $this->activeInstances;
+            return array_filter($this->instances, fn(PluginInstance $i): bool => $i->isEnabled());
         }
 
         /**
-         * Set active instances for testing
-         * @param PluginInstance[] $instances
+         * Returns the instance even if its settings could not be saved, as osTicket does.
          */
-        public function setTestActiveInstances(array $instances): void
+        public function addInstance($vars, &$errors)
         {
-            $this->activeInstances = $instances;
+            if (!$vars['name']) {
+                $errors['name'] = 'Name Required';
+            }
+            if ($errors) {
+                return false;
+            }
+
+            $instance = new PluginInstance($this, count($this->instances) + 1);
+            $this->instances[] = $instance;
+            $this->config = null;
+            $instance->update($vars, $errors);
+
+            return $instance;
         }
 
-        public function getInstallPath(): string
+        public function getConfig(?PluginInstance $instance = null, $defaults = [])
         {
-            return 'plugins/priority-icons/';
+            if ((!isset($this->config) || $instance) && ($class = $this->config_class)) {
+                $this->config = $instance ? $instance->getConfig($defaults) : new $class(null, $defaults);
+            }
+
+            return $this->config;
         }
     }
 }
@@ -130,35 +126,51 @@ if (!class_exists('Plugin')) {
 if (!class_exists('PluginInstance')) {
     class PluginInstance
     {
-        private ?PluginConfig $config;
-        private int $pluginId;
-        private int $instanceId;
+        private Plugin $plugin;
+        private int $id;
+        private bool $enabled = false;
+        private ?PluginConfig $config = null;
 
-        public function __construct(int $pluginId, int $instanceId, ?PluginConfig $config = null)
+        public function __construct(Plugin $plugin, int $id)
         {
-            $this->pluginId = $pluginId;
-            $this->instanceId = $instanceId;
-            $this->config = $config;
+            $this->plugin = $plugin;
+            $this->id = $id;
         }
 
-        public function getConfig(array $defaults = []): ?PluginConfig
+        public function isEnabled(): bool
         {
+            return $this->enabled;
+        }
+
+        public function getConfig($defaults = [])
+        {
+            if (!isset($this->config) && ($class = $this->plugin->config_class)) {
+                $this->config = new $class($this->getNamespace(), $defaults);
+            }
+
             return $this->config;
-        }
-
-        public function getPluginId(): int
-        {
-            return $this->pluginId;
-        }
-
-        public function getId(): int
-        {
-            return $this->instanceId;
         }
 
         public function getNamespace(): string
         {
-            return sprintf('plugin.%d.instance.%d', $this->pluginId, $this->instanceId);
+            return sprintf('plugin.%d.instance.%d', $this->plugin->getId(), $this->id);
+        }
+
+        /**
+         * Saves the settings like the POST request that installs a plugin: the values come
+         * from $vars only, a missing one is saved as empty and not as the field default.
+         */
+        public function update($vars, &$errors): bool
+        {
+            if (!$this->getConfig()->store($vars, $errors)) {
+                return false;
+            }
+
+            $this->enabled = (bool) $vars['isactive'];
+            // The next request reads the saved values
+            $this->config = null;
+
+            return true;
         }
     }
 }
@@ -170,32 +182,56 @@ if (!class_exists('PluginInstance')) {
 if (!class_exists('PluginConfig')) {
     abstract class PluginConfig
     {
-        /** @var array<string, mixed> Stored config values */
-        protected array $values = [];
+        /** @var array<string, array<string, string>> Simulated config table: namespace => key => value */
+        public static array $table = [];
 
-        abstract public function getOptions(): array;
+        /** @var array<string, mixed> */
+        private array $defaults;
 
-        public function get(string $key, mixed $default = null): mixed
+        private ?string $namespace;
+
+        /** @var array<string, mixed> Decoded values */
+        private array $values = [];
+
+        public function __construct($namespace, $defaults = [])
         {
-            if (array_key_exists($key, $this->values)) {
-                return $this->values[$key];
-            }
+            $this->namespace = $namespace;
+            $this->defaults = $defaults;
 
-            // Fall back to field defaults
-            $options = $this->getOptions();
-            if (isset($options[$key])) {
-                return $options[$key]->getDefault();
+            $stored = $namespace === null ? [] : (self::$table[$namespace] ?? []);
+            foreach ($this->getOptions() as $name => $field) {
+                if (array_key_exists($name, $stored)) {
+                    $this->values[$name] = $field->to_php($stored[$name]);
+                } elseif (array_key_exists($name, $defaults)) {
+                    $this->values[$name] = $field->to_php($defaults[$name]);
+                } elseif ($default = $field->get('default')) {
+                    $this->values[$name] = $default;
+                }
             }
-
-            return $default;
         }
 
-        /**
-         * Set a config value for testing
-         */
-        public function set(string $key, mixed $value): void
+        abstract public function getOptions();
+
+        public function get($key, $default = null)
         {
-            $this->values[$key] = $value;
+            return $this->values[$key] ?? $this->defaults[$key] ?? $default;
+        }
+
+        public function getInfo()
+        {
+            return array_merge($this->defaults, $this->values);
+        }
+
+        public function store(array $vars, &$errors = []): bool
+        {
+            $data = [];
+            foreach ($this->getOptions() as $name => $field) {
+                $field->value = $vars[$name] ?? null;
+                $data[$name] = $field->to_database($field->getClean());
+            }
+            self::$table[$this->namespace] = $data;
+
+            return true;
         }
     }
 }
@@ -209,9 +245,37 @@ if (!class_exists('FormField')) {
     {
         protected array $config;
 
+        /** Submitted value */
+        public $value = null;
+
         public function __construct(array $config = [])
         {
             $this->config = $config;
+        }
+
+        public function get($what, $default = null)
+        {
+            return array_key_exists($what, $this->config) ? $this->config[$what] : $default;
+        }
+
+        public function getClean()
+        {
+            return $this->value ?? $this->parse(null) ?? ($this->get('default') ?: null);
+        }
+
+        public function parse($value)
+        {
+            return $value;
+        }
+
+        public function to_php($value)
+        {
+            return $value;
+        }
+
+        public function to_database($value)
+        {
+            return $value;
         }
 
         public function getLabel(): string
@@ -243,6 +307,21 @@ if (!class_exists('BooleanField')) {
         {
             return (bool) ($this->config['default'] ?? false);
         }
+
+        public function parse($value)
+        {
+            return $this->to_php($value);
+        }
+
+        public function to_php($value)
+        {
+            return $value ? true : false;
+        }
+
+        public function to_database($value)
+        {
+            return $value ? '1' : '0';
+        }
     }
 }
 
@@ -253,12 +332,31 @@ if (!class_exists('ChoiceField')) {
         {
             return $this->config['choices'] ?? [];
         }
+
+        public function to_php($value)
+        {
+            $choice = is_string($value) ? json_decode($value, true) : $value;
+
+            return is_array($choice) ? key($choice) : $value;
+        }
+
+        public function to_database($value)
+        {
+            $choices = $this->getChoices();
+
+            return isset($choices[$value]) ? json_encode([$value => $choices[$value]]) : $value;
+        }
     }
 }
 
 if (!class_exists('TextboxField')) {
     class TextboxField extends FormField
     {
+        public function parse($value)
+        {
+            return trim((string) $value);
+        }
+
         public function getMaxLength(): ?int
         {
             return $this->config['maxlength'] ?? null;

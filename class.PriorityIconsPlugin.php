@@ -85,6 +85,8 @@ class PriorityIconsPlugin extends Plugin
                 'isactive' => 1,
                 'notes' => 'Auto-created singleton instance'
             ];
+            // osTicket saves a setting that is missing here as empty, not as its default
+            $vars += (new PriorityIconsConfig(null))->getInfo();
 
             if (!$this->addInstance($vars, $errors)) {
                 return $errors;

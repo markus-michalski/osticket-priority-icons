@@ -61,7 +61,7 @@ class PriorityIconsConfigTest extends TestCase
         parent::setUp();
 
         // Instantiate config - this will FAIL until class exists
-        $this->config = new \PriorityIconsConfig();
+        $this->config = new \PriorityIconsConfig(null);
     }
 
     // =========================================================================
