@@ -14,7 +14,6 @@
  *
  * @package    osTicket\Plugins\PriorityIcons
  * @author     Markus Michalski
- * @version    1.0.0
  * @license    GPL-2.0-or-later
  */
 

@@ -2,9 +2,6 @@
 <!--
     PHPUnit Configuration for osTicket Priority Icons Plugin
 
-    TDD Red Phase: Run these tests to verify they FAIL before implementation.
-    All tests should fail with "Class not found" or similar errors.
-
     Usage:
         ./vendor/bin/phpunit                    # Run all tests
         ./vendor/bin/phpunit - -group=unit        # Run unit tests only
@@ -42,7 +39,6 @@
         <exclude>
             <directory>tests</directory>
             <directory>vendor</directory>
-            <directory>docs</directory>
             <directory>assets</directory>
             <file>plugin.php</file>
         </exclude>

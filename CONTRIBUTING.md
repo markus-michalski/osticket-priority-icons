@@ -57,7 +57,7 @@ composer analyse
 
 ## CI
 
-GitHub Actions on push/PR to main: PHPUnit, PHPStan and the JavaScript tests.
+GitHub Actions on push/PR to main: PHPUnit and PHPStan on PHP 8.2, 8.3 and 8.4, the JavaScript tests on Node.js 20 and 24, and a check of the package files.
 
 ## Commits
 
@@ -80,4 +80,4 @@ test: add or modify tests
 
 ## License
 
-GPL-2.0, compatible with osTicket core.
+GPL-2.0-or-later, compatible with osTicket core.
