@@ -6,7 +6,7 @@ Replaces the priority names in osTicket's Staff Control Panel with color-coded i
 
 ## Requirements
 
-- osTicket 1.18.x
+- osTicket 1.18.2–1.18.5
 - PHP 8.2, 8.3 or 8.4
 - A current browser
 
@@ -22,9 +22,3 @@ Settings, icon styles and troubleshooting are described in the [wiki](https://fa
 ## License
 
 GPL-2.0-or-later. See [LICENSE](LICENSE) for the full text.
-
-## Support Development
-
-This plugin is free and open source. If it saves you time, I'd appreciate a small donation to keep me caffeinated while maintaining it!
-
-[![Donate](https://img.shields.io/badge/Donate-PayPal-blue.svg)](https://paypal.me/tondiar)
