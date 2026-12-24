@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview in the queue editor shows the priority as text
 
 ### Fixed
+- The settings reject invalid colors with a message. Invalid colors saved earlier are replaced by the default color
+- The pulse of emergency priorities uses the configured color, the CSS variables `--priority-emergency`, `--priority-high`, `--priority-normal` and `--priority-low` are gone
 - Screen readers read the name of a priority once
 - Text on badges is readable on every configured color
 - The settings "Show Tooltips" and "Icon Style" take effect. Values saved earlier apply now, check them after the update

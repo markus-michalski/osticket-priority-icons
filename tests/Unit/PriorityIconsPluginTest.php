@@ -547,13 +547,36 @@ class PriorityIconsPluginTest extends TestCase
     }
 
     #[Test]
-    public function invalidColorIsIgnored(): void
+    #[DataProvider('invalidColorProvider')]
+    public function invalidColorSavedEarlierIsIgnored(string $color): void
     {
-        $this->addInstance(['color_emergency' => 'not-a-color']);
+        $this->addInstance();
+        \PluginConfig::$table['plugin.1.instance.1']['color_emergency'] = $color;
 
         $colors = array_column($this->injectedConfig()['priorities'], 'color', 'name');
 
         $this->assertSame('#dc3545', $colors['Emergency']);
+    }
+
+    public static function invalidColorProvider(): array
+    {
+        return [
+            'no color'    => ['not-a-color'],
+            'empty'       => [''],
+            'four digits' => ['#1234'],
+            'five digits' => ['#12345'],
+            'line break'  => ["#123456\n"],
+        ];
+    }
+
+    #[Test]
+    public function pulseUsesTheConfiguredColor(): void
+    {
+        $result = $this->plugin->injectAssetsIntoOutput($this->staffPage());
+
+        $this->assertSame(1, preg_match('/@keyframes priority-pulse \{.*?\n\}/s', $result, $matches));
+        $this->assertSame(2, substr_count($matches[0], 'var(--priority-color)'));
+        $this->assertStringNotContainsString('--priority-emergency', $result);
     }
 
     // =========================================================================

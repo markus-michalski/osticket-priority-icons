@@ -322,7 +322,7 @@ class PriorityIconsPlugin extends Plugin
 
         foreach (array_keys($colors) as $level) {
             $color = $pluginConfig?->get('color_' . $level);
-            if (is_string($color) && preg_match('/^#[0-9a-fA-F]{3,6}$/', $color)) {
+            if (is_string($color) && preg_match(PriorityIconsConfig::COLOR_PATTERN, $color)) {
                 $colors[$level] = $color;
             }
         }

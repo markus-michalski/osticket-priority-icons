@@ -108,18 +108,9 @@ Signal::connect('apps.scp', [$this, 'injectAssets'], 'PriorityIconsPlugin');
 
 ## Customization
 
-### Custom Colors via CSS
+### Colors
 
-Override colors in your osTicket theme:
-
-```css
-:root {
-    --priority-emergency: #ff0000;
-    --priority-high: #ff6600;
-    --priority-normal: #ffcc00;
-    --priority-low: #00cc00;
-}
-```
+Set the colors in the plugin settings as hex colors with 3 or 6 digits. An empty field means the default color.
 
 ### Icon Styles
 

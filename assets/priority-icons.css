@@ -14,12 +14,6 @@
    ========================================================================== */
 
 :root {
-    /* Priority Colors (Bootstrap-inspired) */
-    --priority-emergency: #dc3545;
-    --priority-high: #fd7e14;
-    --priority-normal: #ffc107;
-    --priority-low: #28a745;
-
     /* Icon Sizing */
     --priority-icon-size: 16px;
     --priority-icon-spacing: 0.375rem;
@@ -96,27 +90,6 @@
 }
 
 /* ==========================================================================
-   Priority-Specific Color Modifiers
-   ========================================================================== */
-
-.priority-icon.priority-emergency {
-    --priority-color: var(--priority-emergency);
-    animation: priority-pulse 1.5s ease-in-out infinite;
-}
-
-.priority-icon.priority-high {
-    --priority-color: var(--priority-high);
-}
-
-.priority-icon.priority-normal {
-    --priority-color: var(--priority-normal);
-}
-
-.priority-icon.priority-low {
-    --priority-color: var(--priority-low);
-}
-
-/* ==========================================================================
    Emergency Pulse Animation
    ========================================================================== */
 
@@ -124,13 +97,17 @@
  * Pulsing animation for emergency priority.
  * Draws attention to urgent tickets.
  */
+.priority-icon.priority-emergency {
+    animation: priority-pulse 1.5s ease-in-out infinite;
+}
+
 @keyframes priority-pulse {
     0%,
     100% {
-        box-shadow: 0 0 0 0 color-mix(in srgb, var(--priority-emergency) 70%, transparent);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--priority-color) 70%, transparent);
     }
     50% {
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--priority-emergency) 0%, transparent);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--priority-color) 0%, transparent);
     }
 }
 

@@ -29,6 +29,9 @@ if (!class_exists('PluginConfig')) {
  */
 class PriorityIconsConfig extends PluginConfig
 {
+    /** Hex color with three or six digits */
+    public const COLOR_PATTERN = '/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/iD';
+
     /**
      * Get configuration form options.
      *
@@ -63,37 +66,48 @@ class PriorityIconsConfig extends PluginConfig
                 'hint'    => __('Visual style for priority indicators'),
             ]),
 
-            'color_emergency' => new TextboxField([
-                'label'     => __('Emergency Color'),
-                'default'   => '#dc3545',
-                'hint'      => __('Hex color code for emergency priority (e.g., #dc3545)'),
-                'size'      => 10,
-                'maxlength' => 7,
-            ]),
+            'color_emergency' => $this->colorField(
+                __('Emergency Color'),
+                '#dc3545',
+                __('Hex color code for emergency priority (e.g., #dc3545)')
+            ),
 
-            'color_high' => new TextboxField([
-                'label'     => __('High Color'),
-                'default'   => '#fd7e14',
-                'hint'      => __('Hex color code for high priority (e.g., #fd7e14)'),
-                'size'      => 10,
-                'maxlength' => 7,
-            ]),
+            'color_high' => $this->colorField(
+                __('High Color'),
+                '#fd7e14',
+                __('Hex color code for high priority (e.g., #fd7e14)')
+            ),
 
-            'color_normal' => new TextboxField([
-                'label'     => __('Normal Color'),
-                'default'   => '#ffc107',
-                'hint'      => __('Hex color code for normal priority (e.g., #ffc107)'),
-                'size'      => 10,
-                'maxlength' => 7,
-            ]),
+            'color_normal' => $this->colorField(
+                __('Normal Color'),
+                '#ffc107',
+                __('Hex color code for normal priority (e.g., #ffc107)')
+            ),
 
-            'color_low' => new TextboxField([
-                'label'     => __('Low Color'),
-                'default'   => '#28a745',
-                'hint'      => __('Hex color code for low priority (e.g., #28a745)'),
-                'size'      => 10,
-                'maxlength' => 7,
-            ]),
+            'color_low' => $this->colorField(
+                __('Low Color'),
+                '#28a745',
+                __('Hex color code for low priority (e.g., #28a745)')
+            ),
         ];
+    }
+
+    /**
+     * Text field that accepts a hex color. An empty value means the default color.
+     */
+    private function colorField(string $label, string $default, string $hint): TextboxField
+    {
+        return new TextboxField([
+            'label'         => $label,
+            'default'       => $default,
+            'hint'          => $hint,
+            'configuration' => ['size' => 10, 'length' => 7],
+            'cleaners'      => fn(FormField $field, ?string $value): string => trim((string) $value),
+            'validators'    => function (FormField $field, ?string $value): void {
+                if ((string) $value !== '' && !preg_match(self::COLOR_PATTERN, (string) $value)) {
+                    $field->addError(__('Enter a hex color with 3 or 6 digits, e.g. #dc3545'));
+                }
+            },
+        ]);
     }
 }
