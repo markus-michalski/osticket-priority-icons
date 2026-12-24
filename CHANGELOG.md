@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Renamed, additional and translated priorities get an icon, the plugin reads them from osTicket
 
 ### Changed
+- Each priority level has its own symbol, so priorities can be told apart without color
+- The tooltip also opens with the keyboard, Escape closes it
 - Allow only one plugin instance, osTicket no longer offers to add another one
 - Load the assets only on pages of the Staff Control Panel
 - Read the priority columns of ticket queues from osTicket
@@ -18,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview in the queue editor shows the priority as text
 
 ### Fixed
+- Screen readers read the name of a priority once
+- Text on badges is readable on every configured color
 - The settings "Show Tooltips" and "Icon Style" take effect. Values saved earlier apply now, check them after the update
 - Show the icons right after installing and activating the plugin. Where the icons were never switched on, open the plugin instance, enable "Enable Priority Icons" and save
 - Leave attachments, exports and other downloads unchanged, large files download again

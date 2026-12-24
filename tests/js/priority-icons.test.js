@@ -8,7 +8,7 @@ const { JSDOM } = require('jsdom');
 
 const SCRIPT = fs.readFileSync(path.join(__dirname, '../../assets/priority-icons.js'), 'utf8');
 
-const entry = (name, level, color) => ({ name, level, color });
+const entry = (name, level, color, textColor = '#000') => ({ name, level, color, textColor });
 const CONFIG = {
     priorities: [
         entry('Emergency', 'emergency', '#dc3545'),
@@ -139,11 +139,11 @@ test('editors, dropdowns and other text stay unchanged', async () => {
     assert.equal(doc.getElementById('pjax-container').innerHTML, before.replace('<p>High</p>', '<p>High</p><p>Normal</p>'));
 });
 
-test('icon: has the configured color and keeps the name for screen readers', async () => {
+test('icon: has the configured colors', async () => {
     const doc = await load(queue([['x', 'y', 'High']]));
-    const wrapper = doc.querySelector('.priority-wrapper');
-    assert.equal(wrapper.querySelector('.priority-icon').style.getPropertyValue('--priority-color'), '#fd7e14');
-    assert.equal(wrapper.querySelector('.sr-only').textContent, 'High');
+    const { style } = doc.querySelector('.priority-icon');
+    assert.equal(style.getPropertyValue('--priority-color'), '#fd7e14');
+    assert.equal(style.getPropertyValue('--priority-text-color'), '#000');
 });
 
 test('ticket view and lists: use the translated label', async () => {
@@ -239,4 +239,54 @@ test('tooltip: follows the setting, the badge needs none', async () => {
     assert.equal(await tooltip({ iconStyle: 'dot' }), 'High');
     assert.equal(await tooltip({ showTooltip: false }), undefined);
     assert.equal(await tooltip({ iconStyle: 'badge' }), undefined);
+});
+
+const levels = (doc) => [...doc.querySelectorAll('.priority-icon')];
+const allLevels = queue(['Emergency', 'High', 'Normal', 'Low'].map((name) => ['x', 'y', name]));
+
+test('screen readers: get the name once', async () => {
+    for (const iconStyle of ['circle', 'dot']) {
+        const doc = await load(queue([['x', 'y', 'High']]), { ...CONFIG, iconStyle });
+        const icon = doc.querySelector('.priority-icon');
+        assert.equal(icon.getAttribute('role'), 'img');
+        assert.equal(icon.getAttribute('aria-label'), 'High');
+        assert.equal(doc.querySelector('.priority-wrapper').textContent, '');
+    }
+
+    const doc = await load(queue([['x', 'y', 'High']]), { ...CONFIG, iconStyle: 'badge' });
+    const icon = doc.querySelector('.priority-icon');
+    assert.equal(icon.hasAttribute('role'), false);
+    assert.equal(icon.hasAttribute('aria-label'), false);
+    assert.equal(doc.querySelector('.priority-wrapper').textContent, 'High');
+});
+
+test('circle: every level has its own symbol', async () => {
+    const symbols = levels(await load(allLevels)).map((icon) => icon.querySelector('svg path').getAttribute('d'));
+    assert.equal(new Set(symbols).size, 4);
+});
+
+test('keyboard: an icon with a tooltip can be focused, inside a link the link is enough', async () => {
+    const focusable = async (body, settings) =>
+        (await load(body, { ...CONFIG, ...settings })).querySelector('.priority-icon').getAttribute('tabindex');
+    const link = '<table class="ticket_info"><tr><th>Priority:</th><td><a href="#"><span>High</span></a></td></tr></table>';
+
+    assert.equal(await focusable(allLevels), '0');
+    assert.equal(await focusable(allLevels, { showTooltip: false }), null);
+    assert.equal(await focusable(allLevels, { iconStyle: 'badge' }), null);
+    assert.equal(await focusable(link), null);
+});
+
+test('keyboard: Escape hides the tooltip until the icon is left', async () => {
+    const doc = await load(allLevels);
+    const { KeyboardEvent, FocusEvent } = doc.defaultView;
+    const [icon] = levels(doc);
+    const hidden = () => icon.classList.contains('priority-icon--dismissed');
+
+    icon.focus();
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    assert.equal(hidden(), false);
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    assert.equal(hidden(), true);
+    icon.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    assert.equal(hidden(), false);
 });

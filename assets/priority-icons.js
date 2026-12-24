@@ -19,7 +19,7 @@
     /**
      * Plugin configuration from PHP (injected inline).
      *
-     * @type {{priorities: {name: string, level: string, color: string}[],
+     * @type {{priorities: {name: string, level: string, color: string, textColor: string}[],
      *         priorityColumns: number[], priorityLabel: string,
      *         iconStyle: 'circle'|'badge'|'dot', showTooltip: boolean, debug: boolean}}
      */
@@ -31,9 +31,21 @@
     /**
      * Priorities by name.
      *
-     * @type {Map<string, {name: string, level: string, color: string}>}
+     * @type {Map<string, {name: string, level: string, color: string, textColor: string}>}
      */
     const PRIORITIES = new Map(CONFIG.priorities.map((priority) => [priority.name, priority]));
+
+    /**
+     * Symbol of each level as SVG path: exclamation mark, arrow up, line, arrow down.
+     */
+    const SYMBOLS = {
+        emergency: 'M8 3v6M8 12.5v.5',
+        high: 'M8 13V3M4 7l4-4 4 4',
+        normal: 'M3.5 8h9',
+        low: 'M8 3v10M4 9l4 4 4-4',
+    };
+
+    const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
     // =========================================================================
     // Utility Functions
@@ -53,13 +65,13 @@
     /**
      * Check if element or any ancestor is already processed.
      * Prevents infinite recursion from MutationObserver re-processing
-     * sr-only text inside priority-wrapper elements.
+     * the name inside badges.
      *
      * @param {Element} element - Element to check
      * @returns {boolean} True if already processed
      */
     const isProcessed = (element) => {
-        return !!element.closest('[data-priority-icon], .priority-wrapper, .sr-only');
+        return !!element.closest('.priority-wrapper');
     };
 
     /**
@@ -77,21 +89,51 @@
     // =========================================================================
 
     /**
+     * Create the symbol of a level.
+     *
+     * @param {string} level - Level of the priority
+     * @returns {SVGSVGElement} Symbol, hidden from screen readers
+     */
+    const createSymbol = (level) => {
+        const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('aria-hidden', 'true');
+
+        const path = document.createElementNS(SVG_NAMESPACE, 'path');
+        path.setAttribute('d', SYMBOLS[level]);
+        svg.appendChild(path);
+
+        return svg;
+    };
+
+    /**
      * Create icon element for a priority.
      *
-     * @param {{name: string, level: string, color: string}} priority - Priority
+     * @param {{name: string, level: string, color: string, textColor: string}} priority - Priority
+     * @param {boolean} focusable - Whether the keyboard has to reach the icon itself
      * @returns {HTMLSpanElement} Icon element
      */
-    const createIcon = (priority) => {
+    const createIcon = (priority, focusable) => {
         const icon = document.createElement('span');
         icon.className = `priority-icon priority-icon--${CONFIG.iconStyle} priority-${priority.level}`;
-        icon.setAttribute('aria-label', `Priority: ${priority.name}`);
         icon.style.setProperty('--priority-color', priority.color);
+        icon.style.setProperty('--priority-text-color', priority.textColor);
 
         if (CONFIG.iconStyle === 'badge') {
             icon.textContent = priority.name;
-        } else if (CONFIG.showTooltip) {
+            return icon;
+        }
+
+        icon.setAttribute('role', 'img');
+        icon.setAttribute('aria-label', priority.name);
+        if (CONFIG.iconStyle === 'circle') {
+            icon.appendChild(createSymbol(priority.level));
+        }
+        if (CONFIG.showTooltip) {
             icon.dataset.tooltip = priority.name;
+            if (focusable) {
+                icon.tabIndex = 0;
+            }
         }
 
         return icon;
@@ -112,16 +154,10 @@
             return false;
         }
 
-        // Create wrapper with icon and screen-reader text
         const wrapper = document.createElement('span');
         wrapper.className = 'priority-wrapper';
-        wrapper.appendChild(createIcon(priority));
-
-        // Screen-reader text (hidden visually but accessible)
-        const srText = document.createElement('span');
-        srText.className = 'sr-only';
-        srText.textContent = priority.name;
-        wrapper.appendChild(srText);
+        // Inside a link the tooltip shows when the link has the focus
+        wrapper.appendChild(createIcon(priority, !parent.closest('a')));
 
         // Replace the text node with wrapper
         node.parentNode.replaceChild(wrapper, node);
@@ -329,6 +365,36 @@
         }
     };
 
+    /**
+     * Hide the visible tooltips with Escape.
+     *
+     * @param {KeyboardEvent} event - Key press
+     */
+    const handleKeydown = (event) => {
+        if (event.key !== 'Escape') {
+            return;
+        }
+        document.querySelectorAll('.priority-icon[data-tooltip]').forEach((icon) => {
+            if (icon.matches(':hover') || icon.closest(':focus')) {
+                icon.classList.add('priority-icon--dismissed');
+            }
+        });
+    };
+
+    /**
+     * Allow the tooltip again when the pointer or the focus leaves the icon.
+     *
+     * @param {Event} event - mouseout or focusout
+     */
+    const handleLeave = ({ target }) => {
+        target.classList.remove('priority-icon--dismissed');
+        if (target.tagName === 'A') {
+            target.querySelectorAll('.priority-icon--dismissed').forEach((icon) => {
+                icon.classList.remove('priority-icon--dismissed');
+            });
+        }
+    };
+
     // =========================================================================
     // Initialization
     // =========================================================================
@@ -347,6 +413,12 @@
         if (typeof jQuery !== 'undefined') {
             jQuery(document).on('pjax:end', handlePjaxEnd);
             log('PJAX handler registered');
+        }
+
+        if (CONFIG.showTooltip) {
+            document.addEventListener('keydown', handleKeydown);
+            document.addEventListener('mouseout', handleLeave);
+            document.addEventListener('focusout', handleLeave);
         }
 
         // MutationObserver as backup for dynamic content

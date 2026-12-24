@@ -36,9 +36,9 @@ assets/
 
 ### Key Design Decisions
 
-- CSS-only tooltips (no JavaScript dependency for hover info)
+- Tooltips are drawn with CSS, JavaScript only closes them with Escape
 - Pulsing animation for Emergency priority
-- WCAG-compliant accessibility
+- Priorities can be told apart without color, screen readers get the name once
 - Zero core file modifications
 
 ## Testing

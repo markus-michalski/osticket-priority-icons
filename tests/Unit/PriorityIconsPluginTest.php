@@ -444,8 +444,8 @@ class PriorityIconsPluginTest extends TestCase
 
         $this->assertSame(
             [
-                ['name' => 'Kann warten', 'level' => 'low', 'color' => '#28a745'],
-                ['name' => 'Urgent (24/7)', 'level' => 'emergency', 'color' => '#dc3545'],
+                ['name' => 'Kann warten', 'level' => 'low', 'color' => '#28a745', 'textColor' => '#000'],
+                ['name' => 'Urgent (24/7)', 'level' => 'emergency', 'color' => '#dc3545', 'textColor' => '#fff'],
             ],
             $this->injectedConfig()['priorities']
         );
@@ -522,6 +522,28 @@ class PriorityIconsPluginTest extends TestCase
             ['Low' => '#00ff00', 'Normal' => '#ffc107', 'High' => '#fd7e14', 'Emergency' => '#ff0000'],
             array_column($this->injectedConfig()['priorities'], 'color', 'name')
         );
+    }
+
+    #[Test]
+    #[DataProvider('textColorProvider')]
+    public function textColorIsReadableOnTheConfiguredColor(string $color, string $textColor): void
+    {
+        $this->addInstance(['color_low' => $color]);
+
+        $this->assertSame($textColor, $this->injectedConfig()['priorities'][0]['textColor']);
+    }
+
+    public static function textColorProvider(): array
+    {
+        return [
+            'dark'                     => ['#000080', '#fff'],
+            'light'                    => ['#ffff00', '#000'],
+            'three digits, dark'       => ['#00f', '#fff'],
+            'three digits, light'      => ['#0f0', '#000'],
+            // Contrast of white: 4.54 and 4.48, the limit is 4.5
+            'white just readable'      => ['#767676', '#fff'],
+            'white just not readable'  => ['#777777', '#000'],
+        ];
     }
 
     #[Test]

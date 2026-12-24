@@ -284,7 +284,7 @@ class PriorityIconsPlugin extends Plugin
      * osTicket has no limit for the urgency. Priorities outside of the four levels
      * get the nearest one.
      *
-     * @return list<array{name: string, level: string, color: string}>
+     * @return list<array{name: string, level: string, color: string, textColor: string}>
      */
     private function getPriorities(): array
     {
@@ -299,7 +299,12 @@ class PriorityIconsPlugin extends Plugin
             }
 
             $level = self::LEVELS[max(1, min(4, (int) $urgency))];
-            $priorities[] = ['name' => $name, 'level' => $level, 'color' => $colors[$level]];
+            $priorities[] = [
+                'name'      => $name,
+                'level'     => $level,
+                'color'     => $colors[$level],
+                'textColor' => $this->getTextColor($colors[$level]),
+            ];
         }
 
         return $priorities;
@@ -323,6 +328,28 @@ class PriorityIconsPlugin extends Plugin
         }
 
         return $colors;
+    }
+
+    /**
+     * Get the text color for a background: white if its contrast reaches 4.5:1 (WCAG 1.4.3),
+     * otherwise black, which always does then.
+     *
+     * @param string $background Color with 3 or 6 hex digits
+     */
+    private function getTextColor(string $background): string
+    {
+        $hex = substr($background, 1);
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+
+        $luminance = 0.0;
+        foreach ([0.2126, 0.7152, 0.0722] as $i => $weight) {
+            $channel = hexdec(substr($hex, 2 * $i, 2)) / 255;
+            $luminance += $weight * ($channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4);
+        }
+
+        return 1.05 / ($luminance + 0.05) >= 4.5 ? '#fff' : '#000';
     }
 
     /**

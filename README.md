@@ -6,9 +6,10 @@ Replaces priority text labels with visual color-coded icons in osTicket's Staff 
 
 - Visual priority indicators (Emergency, High, Normal, Low)
 - Color-coded icons with Bootstrap-inspired palette
-- CSS-only tooltips showing priority name
+- A symbol for each level, so priorities can be told apart without color
+- Tooltips with the priority name, by mouse and keyboard
 - Pulsing animation for Emergency tickets
-- WCAG-compliant accessibility support
+- Screen readers read the name of the priority once
 - PJAX-compatible (works with dynamic navigation)
 - Zero core file modifications
 
@@ -22,7 +23,7 @@ Replaces priority text labels with visual color-coded icons in osTicket's Staff 
 ### After
 | Emergency | High | Normal | Low |
 |-----------|------|--------|-----|
-| Red Circle (pulsing) | Orange Circle | Yellow Circle | Green Circle |
+| Red circle, exclamation mark (pulsing) | Orange circle, arrow up | Yellow circle, line | Green circle, arrow down |
 
 ## Requirements
 
@@ -61,7 +62,7 @@ After installation, configure the plugin in Admin Panel > Manage > Plugins > Pri
 | Option | Default | Description |
 |--------|---------|-------------|
 | Enable Priority Icons | Yes | Master toggle for the plugin |
-| Show Tooltips | Yes | Display priority name on hover |
+| Show Tooltips | Yes | Display priority name on hover and keyboard focus |
 | Icon Style | Circle | Visual style (Circle, Badge, Dot) |
 | Emergency Color | #dc3545 | Red color for emergency |
 | High Color | #fd7e14 | Orange color for high |
@@ -99,10 +100,11 @@ Signal::connect('apps.scp', [$this, 'injectAssets'], 'PriorityIconsPlugin');
 
 ### Accessibility
 
-- Screen reader text (`.sr-only` class)
-- `aria-label` attributes on icons
-- `prefers-reduced-motion` support
-- Native browser tooltips
+- Each level has its own symbol (circle), fill (dot) or name (badge)
+- Icons are images with the name of the priority as label, badges are plain text
+- The tooltip opens on hover and keyboard focus, Escape closes it
+- Text and symbols are black or white, whichever is readable on the configured color
+- `prefers-reduced-motion` turns off the animation
 
 ## Customization
 
@@ -123,9 +125,9 @@ Override colors in your osTicket theme:
 
 Three built-in styles via admin config:
 
-- **Circle** (default): Solid colored circle
+- **Circle** (default): Colored circle with a symbol
 - **Badge**: Rounded badge with the name of the priority, without a tooltip
-- **Dot**: Small dot
+- **Dot**: Small dot, the fill shows the level
 
 ## Troubleshooting
 
@@ -155,6 +157,9 @@ further setup. Color and icon depend on the urgency of the priority:
 | 2 | High |
 | 3 | Normal |
 | 4 and above | Low |
+
+Priorities of the same level look the same. If you use more than one priority per level, choose the icon style
+"Badge with Text".
 
 ## Development
 

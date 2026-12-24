@@ -49,7 +49,7 @@ class PriorityIconsConfig extends PluginConfig
             'show_tooltip' => new BooleanField([
                 'label'   => __('Show Tooltips'),
                 'default' => true,
-                'hint'    => __('Display priority name on hover for accessibility'),
+                'hint'    => __('Display priority name on hover and keyboard focus'),
             ]),
 
             'icon_style' => new ChoiceField([
