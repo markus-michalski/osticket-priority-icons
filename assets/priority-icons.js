@@ -20,7 +20,8 @@
      * Plugin configuration from PHP (injected inline).
      *
      * @type {{priorities: {name: string, level: string, color: string}[],
-     *         priorityColumns: number[], priorityLabel: string, debug: boolean}}
+     *         priorityColumns: number[], priorityLabel: string,
+     *         iconStyle: 'circle'|'badge'|'dot', showTooltip: boolean, debug: boolean}}
      */
     const CONFIG = window.PriorityIconsConfig;
     if (!CONFIG) {
@@ -83,10 +84,15 @@
      */
     const createIcon = (priority) => {
         const icon = document.createElement('span');
-        icon.className = `priority-icon priority-${priority.level}`;
-        icon.setAttribute('title', priority.name);
+        icon.className = `priority-icon priority-icon--${CONFIG.iconStyle} priority-${priority.level}`;
         icon.setAttribute('aria-label', `Priority: ${priority.name}`);
         icon.style.setProperty('--priority-color', priority.color);
+
+        if (CONFIG.iconStyle === 'badge') {
+            icon.textContent = priority.name;
+        } else if (CONFIG.showTooltip) {
+            icon.dataset.tooltip = priority.name;
+        }
 
         return icon;
     };

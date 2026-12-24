@@ -535,6 +535,42 @@ class PriorityIconsPluginTest extends TestCase
     }
 
     // =========================================================================
+    // Tests: Display Settings
+    // =========================================================================
+
+    #[Test]
+    #[DataProvider('displaySettingsProvider')]
+    public function displaySettingsReachThePage(array $settings, string $style, bool $tooltip): void
+    {
+        $this->addInstance($settings);
+
+        $config = $this->injectedConfig();
+
+        $this->assertSame($style, $config['iconStyle']);
+        $this->assertSame($tooltip, $config['showTooltip']);
+    }
+
+    public static function displaySettingsProvider(): array
+    {
+        return [
+            'defaults'      => [[], 'circle', true],
+            'badge'         => [['icon_style' => 'badge'], 'badge', true],
+            'dot'           => [['icon_style' => 'dot'], 'dot', true],
+            'unknown style' => [['icon_style' => 'star'], 'circle', true],
+            'no tooltip'    => [['show_tooltip' => false], 'circle', false],
+        ];
+    }
+
+    #[Test]
+    public function displaySettingsHaveDefaultsWithoutAnInstance(): void
+    {
+        $config = $this->injectedConfig();
+
+        $this->assertSame('circle', $config['iconStyle']);
+        $this->assertTrue($config['showTooltip']);
+    }
+
+    // =========================================================================
     // Tests: XSS Prevention
     // =========================================================================
 

@@ -127,6 +127,8 @@ class PriorityIconsPlugin extends Plugin
         'low'       => '#28a745',
     ];
 
+    private const ICON_STYLES = ['circle', 'badge', 'dot'];
+
     /**
      * Bootstrap the plugin by setting up output buffer-based asset injection.
      *
@@ -337,10 +339,15 @@ class PriorityIconsPlugin extends Plugin
      */
     private function buildConfigScript(): string
     {
+        $pluginConfig = $this->getInstanceConfig();
+        $iconStyle = $pluginConfig?->get('icon_style');
+
         $config = [
             'priorities'      => $this->getPriorities(),
             'priorityColumns' => $this->getPriorityColumnIds(),
             'priorityLabel'   => __('Priority'),
+            'iconStyle'       => in_array($iconStyle, self::ICON_STYLES, true) ? $iconStyle : 'circle',
+            'showTooltip'     => (bool) $pluginConfig?->get('show_tooltip'),
             'debug'           => false,
         ];
 

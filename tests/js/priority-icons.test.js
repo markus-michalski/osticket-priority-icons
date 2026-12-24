@@ -18,6 +18,8 @@ const CONFIG = {
     ],
     priorityColumns: [5],
     priorityLabel: 'Priority',
+    iconStyle: 'circle',
+    showTooltip: true,
     debug: false,
 };
 
@@ -215,4 +217,26 @@ test('names from osTicket: any text works, only the exact name matches', async (
 test('without a configuration the page stays unchanged', async () => {
     const doc = await load(queue([['x', 'y', 'High']]), null);
     assert.deepEqual(icons(doc), []);
+});
+
+test('icon style: circle and dot show a mark, the badge shows the name', async () => {
+    for (const [iconStyle, text] of [['circle', ''], ['dot', ''], ['badge', 'High']]) {
+        const doc = await load(queue([['x', 'y', 'High']]), { ...CONFIG, iconStyle });
+        const icon = doc.querySelector('.priority-icon');
+        assert.ok(icon.classList.contains(`priority-icon--${iconStyle}`));
+        assert.equal(icon.textContent, text);
+    }
+});
+
+test('tooltip: follows the setting, the badge needs none', async () => {
+    const tooltip = async (settings) => {
+        const doc = await load(queue([['x', 'y', 'High']]), { ...CONFIG, ...settings });
+        const icon = doc.querySelector('.priority-icon');
+        assert.equal(icon.hasAttribute('title'), false);
+        return icon.dataset.tooltip;
+    };
+    assert.equal(await tooltip({}), 'High');
+    assert.equal(await tooltip({ iconStyle: 'dot' }), 'High');
+    assert.equal(await tooltip({ showTooltip: false }), undefined);
+    assert.equal(await tooltip({ iconStyle: 'badge' }), undefined);
 });

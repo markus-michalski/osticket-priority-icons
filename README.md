@@ -124,8 +124,8 @@ Override colors in your osTicket theme:
 Three built-in styles via admin config:
 
 - **Circle** (default): Solid colored circle
-- **Badge**: Rounded badge with optional text
-- **Dot**: Minimal 8px indicator
+- **Badge**: Rounded badge with the name of the priority, without a tooltip
+- **Dot**: Small dot
 
 ## Troubleshooting
 

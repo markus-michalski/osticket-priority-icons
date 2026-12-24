@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview in the queue editor shows the priority as text
 
 ### Fixed
+- The settings "Show Tooltips" and "Icon Style" take effect. Values saved earlier apply now, check them after the update
 - Show the icons right after installing and activating the plugin. Where the icons were never switched on, open the plugin instance, enable "Enable Priority Icons" and save
 - Leave attachments, exports and other downloads unchanged, large files download again
 - Replace priority names only in priority fields, other columns, editors and dropdowns keep their text

@@ -131,10 +131,10 @@
 
 /**
  * Tooltip content (::after pseudo-element).
- * Shows priority name on hover.
+ * Shows the priority name on hover if the setting is on.
  */
-.priority-icon::after {
-    content: attr(title);
+.priority-icon[data-tooltip]::after {
+    content: attr(data-tooltip);
     position: absolute;
     bottom: 100%;
     left: 50%;
@@ -158,7 +158,7 @@
 /**
  * Tooltip arrow (::before pseudo-element).
  */
-.priority-icon::before {
+.priority-icon[data-tooltip]::before {
     content: '';
     position: absolute;
     bottom: 100%;
@@ -177,8 +177,8 @@
 /**
  * Show tooltip on hover.
  */
-.priority-icon:hover::after,
-.priority-icon:hover::before {
+.priority-icon[data-tooltip]:hover::after,
+.priority-icon[data-tooltip]:hover::before {
     opacity: 1;
     visibility: visible;
 }
@@ -216,26 +216,19 @@
    ========================================================================== */
 
 /**
- * Badge style - shows colored badge with icon/text.
+ * Badge style - shows the name on the priority color.
  */
 .priority-icon.priority-icon--badge {
     width: auto;
+    height: auto;
     padding: 0.125rem 0.5rem;
     border-radius: 0.625rem;
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
     color: #fff;
-}
-
-.priority-icon.priority-icon--badge::after {
-    content: attr(data-label);
-    position: static;
-    opacity: 1;
-    visibility: visible;
-    background: transparent;
-    padding: 0;
-    margin-inline-start: 0.25rem;
-    transform: none;
+    cursor: inherit;
 }
 
 /**
@@ -244,11 +237,6 @@
 .priority-icon.priority-icon--dot {
     width: 8px;
     height: 8px;
-}
-
-.priority-icon.priority-icon--dot::after,
-.priority-icon.priority-icon--dot::before {
-    display: none;
 }
 
 /* ==========================================================================
@@ -305,8 +293,8 @@ table.list.queue.tickets td .priority-icon {
     }
 
     /* Hide tooltips in print */
-    .priority-icon::after,
-    .priority-icon::before {
+    .priority-icon[data-tooltip]::after,
+    .priority-icon[data-tooltip]::before {
         display: none;
     }
 
