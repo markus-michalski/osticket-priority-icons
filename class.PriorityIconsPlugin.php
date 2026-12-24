@@ -59,39 +59,44 @@ class PriorityIconsPlugin extends Plugin
     public $config_class = 'PriorityIconsConfig';
 
     /**
-     * Singleton plugin - only one instance needed.
-     *
-     * @return bool
+     * The icons apply to the whole Staff Control Panel, one instance is enough.
      */
-    function isSingleton() {
-        return true;
+    public function isMultiInstance(): bool
+    {
+        return false;
     }
 
     /**
-     * Enable hook - auto-create instance for singleton plugin.
+     * Create the instance. osTicket calls this once, when the plugin is installed.
      *
-     * Called when plugin is enabled. Creates a single instance
-     * if this is a singleton plugin with no existing instances.
+     * osTicket does not evaluate the result, so a failure goes to the error log.
      *
-     * @return array|void Errors array on failure
+     * @return bool True if the plugin has an instance that can be used
      */
-    function enable() {
-        $errors = [];
-
-        // Auto-create instance for singleton plugin
-        if ($this->isSingleton() && $this->getNumInstances() === 0) {
-            $vars = [
-                'name' => $this->getName(),
-                'isactive' => 1,
-                'notes' => 'Auto-created singleton instance'
-            ];
-            // osTicket saves a setting that is missing here as empty, not as its default
-            $vars += (new PriorityIconsConfig(null))->getInfo();
-
-            if (!$this->addInstance($vars, $errors)) {
-                return $errors;
-            }
+    public function enable(): bool
+    {
+        if ($this->getNumInstances() > 0) {
+            return true;
         }
+
+        $vars = [
+            'name'     => $this->getName(),
+            'isactive' => 1,
+            'notes'    => 'Automatically created during installation',
+        ];
+        // osTicket saves a setting that is missing here as empty, not as its default
+        $vars += (new PriorityIconsConfig(null))->getInfo();
+
+        $errors = [];
+        $instance = $this->addInstance($vars, $errors);
+
+        // The instance is returned inactive if its settings could not be saved
+        if (!$instance || !$instance->isEnabled()) {
+            error_log('Priority Icons: The plugin instance could not be set up ' . json_encode($errors));
+            return false;
+        }
+
+        return true;
     }
 
     /**

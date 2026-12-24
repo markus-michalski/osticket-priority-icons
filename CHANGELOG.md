@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Allow only one plugin instance, osTicket no longer offers to add another one
 - Load the assets only on pages of the Staff Control Panel
 - Read the priority columns of ticket queues from osTicket
 - Custom form fields of the type "Priority Level" are shown as text

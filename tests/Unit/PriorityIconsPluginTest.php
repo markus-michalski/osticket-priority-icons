@@ -33,6 +33,7 @@ class PriorityIconsPluginTest extends TestCase
         \QueueColumn::$rows = [];
         \QueueColumn::$error = null;
         \PluginConfig::$table = [];
+        \PluginConfig::$storeFails = false;
     }
 
     protected function tearDown(): void
@@ -59,22 +60,47 @@ class PriorityIconsPluginTest extends TestCase
     }
 
     #[Test]
-    public function pluginIsSingleton(): void
+    public function pluginAllowsOneInstanceOnly(): void
     {
-        $this->assertTrue($this->plugin->isSingleton());
+        $this->assertFalse($this->plugin->isMultiInstance());
     }
 
     // =========================================================================
-    // Tests: enable() - Singleton Auto-Instance
+    // Tests: enable() - Instance Creation
     // =========================================================================
 
     #[Test]
-    public function enableCreatesInstanceForSingleton(): void
+    public function enableCreatesAnActiveInstance(): void
     {
+        $this->assertTrue($this->plugin->enable());
+        $this->assertCount(1, $this->plugin->getActiveInstances());
+    }
+
+    #[Test]
+    #[DataProvider('failedInstanceProvider')]
+    public function enableReportsAFailedInstance(string $name, bool $storeFails, string $logged): void
+    {
+        $this->plugin->setTestName($name);
+        \PluginConfig::$storeFails = $storeFails;
+        $log = (string) tempnam(sys_get_temp_dir(), 'priority-icons');
+        $errorLog = (string) ini_set('error_log', $log);
+
         $result = $this->plugin->enable();
 
-        $this->assertNull($result, 'enable() should return null on success');
-        $this->assertCount(1, $this->plugin->getActiveInstances());
+        ini_set('error_log', $errorLog);
+        $message = (string) file_get_contents($log);
+        unlink($log);
+
+        $this->assertFalse($result);
+        $this->assertStringContainsString($logged, $message);
+    }
+
+    public static function failedInstanceProvider(): array
+    {
+        return [
+            'instance rejected'                => ['', false, 'Name Required'],
+            'settings not saved, no error set' => ['Priority Icons', true, 'Priority Icons: '],
+        ];
     }
 
     #[Test]
@@ -117,8 +143,7 @@ class PriorityIconsPluginTest extends TestCase
     {
         $this->addInstance(['color_low' => '#00ff00']);
 
-        $this->plugin->enable();
-
+        $this->assertTrue($this->plugin->enable());
         $this->assertSame(1, $this->plugin->getNumInstances());
         $this->assertSame('#00ff00', \PluginConfig::$table['plugin.1.instance.1']['color_low']);
     }

@@ -62,9 +62,14 @@ if (!class_exists('Plugin')) {
             $this->name = $name;
         }
 
-        public function isSingleton()
+        public function isMultiInstance()
         {
-            return false;
+            return true;
+        }
+
+        public function enable()
+        {
+            return true;
         }
 
         public function getNumInstances(): int
@@ -185,6 +190,9 @@ if (!class_exists('PluginConfig')) {
         /** @var array<string, array<string, string>> Simulated config table: namespace => key => value */
         public static array $table = [];
 
+        /** Simulated database error when saving */
+        public static bool $storeFails = false;
+
         /** @var array<string, mixed> */
         private array $defaults;
 
@@ -224,6 +232,10 @@ if (!class_exists('PluginConfig')) {
 
         public function store(array $vars, &$errors = []): bool
         {
+            if (self::$storeFails) {
+                return false;
+            }
+
             $data = [];
             foreach ($this->getOptions() as $name => $field) {
                 $field->value = $vars[$name] ?? null;
