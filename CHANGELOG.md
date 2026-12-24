@@ -8,12 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Allow only one plugin instance, osTicket no longer offers to add another one
 - Load the assets only on pages of the Staff Control Panel
 - Read the priority columns of ticket queues from osTicket
 - Custom form fields of the type "Priority Level" are shown as text
 - The preview in the queue editor shows the priority as text
 
 ### Fixed
+- Show the icons right after installing and activating the plugin. Where the icons were never switched on, open the plugin instance, enable "Enable Priority Icons" and save
 - Leave attachments, exports and other downloads unchanged, large files download again
 - Replace priority names only in priority fields, other columns, editors and dropdowns keep their text
 - Remove the cell color when a ticket gets a priority without an icon
