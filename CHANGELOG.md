@@ -8,6 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Nothing yet
+
+### Changed
+- Nothing yet
+
+### Deprecated
+- Nothing yet
+
+### Removed
+- Nothing yet
+
+### Fixed
+- Nothing yet
+
+### Security
+- Nothing yet
+
+## [1.1.0] - 2026-12-24
+
+### Added
 - Renamed, additional and translated priorities get an icon, the plugin reads them from osTicket
 
 ### Changed
@@ -83,7 +103,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - 2026-01-22
 
 ### Added
-
 - Initial release of Priority Icons plugin
 - Signal-based CSS/JS injection via `apps.scp`
 - Visual priority indicators for Emergency, High, Normal, Low
@@ -104,22 +123,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Full documentation (README, ARCHITECTURE, CODE_REVIEW)
 
 ### Security
-
 - XSS prevention via `Format::htmlchars()` and `JSON_HEX_TAG`
 - PHP execution blocked in assets directory
 - No database interactions
 - No user input processing
 
 ### Technical
-
 - PHP 8.1+ with strict types
 - ES6+ JavaScript with IIFE pattern
 - CSS Custom Properties for theming
 - BEM naming convention
 - TreeWalker API for efficient DOM scanning
 
-[Unreleased]: https://github.com/markus-michalski/osticket-priority-icons/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/markus-michalski/osticket-priority-icons/compare/v1.1.0...HEAD
 [1.0.3]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.3
 [1.0.2]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.2
 [1.0.1]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.1
 [1.0.0]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.0
+[1.1.0]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.1.0
