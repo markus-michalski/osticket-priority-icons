@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview in the queue editor shows the priority as text
 
 ### Fixed
+- `LICENSE` contains the full text of the GPL-2.0
 - The settings reject invalid colors with a message. Icons with an invalid color saved earlier have the default color. Correct or empty this color before you save other settings
 - The pulse of emergency priorities uses the configured color
 - Screen readers read the name of a priority once
