@@ -32,6 +32,14 @@ class PriorityIconsConfig extends PluginConfig
     /** Hex color with three or six digits */
     public const COLOR_PATTERN = '/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/iD';
 
+    /** Color of each priority level if the setting is empty or invalid */
+    public const DEFAULT_COLORS = [
+        'emergency' => '#dc3545',
+        'high'      => '#fd7e14',
+        'normal'    => '#ffc107',
+        'low'       => '#28a745',
+    ];
+
     /**
      * Get configuration form options.
      *
@@ -68,25 +76,25 @@ class PriorityIconsConfig extends PluginConfig
 
             'color_emergency' => $this->colorField(
                 __('Emergency Color'),
-                '#dc3545',
+                self::DEFAULT_COLORS['emergency'],
                 __('Hex color code for emergency priority (e.g., #dc3545)')
             ),
 
             'color_high' => $this->colorField(
                 __('High Color'),
-                '#fd7e14',
+                self::DEFAULT_COLORS['high'],
                 __('Hex color code for high priority (e.g., #fd7e14)')
             ),
 
             'color_normal' => $this->colorField(
                 __('Normal Color'),
-                '#ffc107',
+                self::DEFAULT_COLORS['normal'],
                 __('Hex color code for normal priority (e.g., #ffc107)')
             ),
 
             'color_low' => $this->colorField(
                 __('Low Color'),
-                '#28a745',
+                self::DEFAULT_COLORS['low'],
                 __('Hex color code for low priority (e.g., #28a745)')
             ),
         ];

@@ -100,17 +100,12 @@ Signal::connect('apps.scp', [$this, 'injectAssets'], 'PriorityIconsPlugin');
 
 ### Accessibility
 
-- Each level has its own symbol (circle), fill (dot) or name (badge)
-- Icons are images with the name of the priority as label, badges are plain text
-- The tooltip opens on hover and keyboard focus, Escape closes it
-- Text and symbols are black or white, whichever is readable on the configured color
-- `prefers-reduced-motion` turns off the animation
+- Priorities can be told apart without color
+- Screen readers read the name of the priority once
+- The tooltip works with mouse and keyboard, Escape closes it
+- `prefers-reduced-motion` support
 
 ## Customization
-
-### Colors
-
-Set the colors in the plugin settings as hex colors with 3 or 6 digits. An empty field means the default color.
 
 ### Icon Styles
 
@@ -128,29 +123,18 @@ Three built-in styles via admin config:
 2. Check browser console for JavaScript errors
 3. Ensure assets are accessible (check `.htaccess`)
 4. Clear browser cache
-5. After adding a priority column to a ticket queue, or after a failed export or print, reload the page once (F5)
+5. After adding or renaming a priority, after adding a priority column to a ticket queue, or after a failed export or print, reload the page once (F5)
 6. Only the built-in priority field gets icons, custom form fields of the type "Priority Level" stay text
 
 ### Icons Appear Twice
 
 If icons duplicate after navigation:
-- The plugin checks for `data-priority-icon` attribute
+- The plugin skips text inside of `.priority-wrapper`
 - If still duplicating, clear osTicket cache
 
 ### Custom Priority Names
 
-The plugin reads the priorities from osTicket, so renamed and additional priorities get an icon without
-further setup. Color and icon depend on the urgency of the priority:
-
-| Urgency in osTicket | Shown as |
-|---------------------|----------|
-| 0 or 1 | Emergency |
-| 2 | High |
-| 3 | Normal |
-| 4 and above | Low |
-
-Priorities of the same level look the same. If you use more than one priority per level, choose the icon style
-"Badge with Text".
+The plugin reads the priorities from osTicket. The urgency of a priority selects its icon and color.
 
 ## Development
 

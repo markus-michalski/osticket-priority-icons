@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
+const CSS = fs.readFileSync(path.join(__dirname, '../../assets/priority-icons.css'), 'utf8');
 const SCRIPT = fs.readFileSync(path.join(__dirname, '../../assets/priority-icons.js'), 'utf8');
 
 const entry = (name, level, color, textColor = '#000') => ({ name, level, color, textColor });
@@ -116,14 +117,16 @@ test('ticket preview: replaces the priority in the ticket state only', async () 
 });
 
 test('dynamic content: a queue loaded later gets icons once', async () => {
-    const doc = await load('');
-    doc.getElementById('pjax-container').innerHTML = queue([['Low', 'x', 'Normal']]);
-    await settle();
-    assert.deepEqual(icons(doc), ['Normal']);
-    doc.body.appendChild(doc.createElement('p'));
-    await settle();
-    assert.deepEqual(icons(doc), ['Normal']);
-    assert.equal(doc.querySelectorAll('[data-priority-cell]').length, 1);
+    for (const iconStyle of ['circle', 'dot', 'badge']) {
+        const doc = await load('', { ...CONFIG, iconStyle });
+        doc.getElementById('pjax-container').innerHTML = queue([['Low', 'x', 'Normal']]);
+        await settle();
+        assert.deepEqual(icons(doc), ['Normal']);
+        doc.body.appendChild(doc.createElement('p'));
+        await settle();
+        assert.deepEqual(icons(doc), ['Normal']);
+        assert.equal(doc.querySelectorAll('[data-priority-cell]').length, 1);
+    }
 });
 
 test('editors, dropdowns and other text stay unchanged', async () => {
@@ -260,9 +263,31 @@ test('screen readers: get the name once', async () => {
     assert.equal(doc.querySelector('.priority-wrapper').textContent, 'High');
 });
 
-test('circle: every level has its own symbol', async () => {
-    const symbols = levels(await load(allLevels)).map((icon) => icon.querySelector('svg path').getAttribute('d'));
-    assert.equal(new Set(symbols).size, 4);
+test('icon: carries the level in every style', async () => {
+    for (const iconStyle of ['circle', 'dot', 'badge']) {
+        const doc = await load(allLevels, { ...CONFIG, iconStyle });
+        assert.deepEqual(
+            levels(doc).map((icon) => icon.className.match(/priority-(emergency|high|normal|low)$/)?.[1]),
+            ['emergency', 'high', 'normal', 'low']
+        );
+    }
+});
+
+test('circle: every level has its own symbol, hidden from screen readers', async () => {
+    const symbols = levels(await load(allLevels)).map((icon) => icon.querySelector('svg'));
+    for (const svg of symbols) {
+        assert.equal(svg.namespaceURI, 'http://www.w3.org/2000/svg');
+        assert.equal(svg.getAttribute('aria-hidden'), 'true');
+    }
+    assert.deepEqual(
+        symbols.map((svg) => svg.querySelector('path').getAttribute('d')),
+        [
+            'M8 3v6M8 12.5v.5', // exclamation mark
+            'M8 13V3M4 7l4-4 4 4', // arrow up
+            'M3.5 8h9', // line
+            'M8 3v10M4 9l4 4 4-4', // arrow down
+        ]
+    );
 });
 
 test('keyboard: an icon with a tooltip can be focused, inside a link the link is enough', async () => {
@@ -276,17 +301,124 @@ test('keyboard: an icon with a tooltip can be focused, inside a link the link is
     assert.equal(await focusable(link), null);
 });
 
-test('keyboard: Escape hides the tooltip until the icon is left', async () => {
+const press = (doc, key) => doc.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key }));
+const dismissed = (icon) => icon.classList.contains('priority-icon--dismissed');
+
+test('Escape: hides the tooltip of the focused icon until it loses the focus', async () => {
     const doc = await load(allLevels);
-    const { KeyboardEvent, FocusEvent } = doc.defaultView;
-    const [icon] = levels(doc);
-    const hidden = () => icon.classList.contains('priority-icon--dismissed');
+    const [icon, other] = levels(doc);
 
     icon.focus();
-    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
-    assert.equal(hidden(), false);
-    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    assert.equal(hidden(), true);
-    icon.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    assert.equal(hidden(), false);
+    press(doc, 'a');
+    assert.equal(dismissed(icon), false);
+    press(doc, 'Escape');
+    assert.equal(dismissed(icon), true);
+    assert.equal(dismissed(other), false);
+    icon.blur();
+    assert.equal(dismissed(icon), false);
+});
+
+test('Escape: hides the tooltip under the pointer until the pointer leaves', async () => {
+    const doc = await load(allLevels);
+    const [icon, other] = levels(doc);
+    // jsdom has no pointer
+    icon.matches = (selector) => selector === ':hover';
+
+    press(doc, 'Escape');
+    assert.equal(dismissed(icon), true);
+    assert.equal(dismissed(other), false);
+    icon.dispatchEvent(new doc.defaultView.MouseEvent('mouseout', { bubbles: true }));
+    assert.equal(dismissed(icon), false);
+});
+
+test('Escape: works for an icon inside a focused link', async () => {
+    const doc = await load(
+        '<table class="ticket_info"><tr><th>Priority:</th><td><a href="#"><span>High</span></a></td></tr></table>'
+    );
+    const link = doc.querySelector('a');
+    const [icon] = levels(doc);
+
+    link.focus();
+    press(doc, 'Escape');
+    assert.equal(dismissed(icon), true);
+    link.blur();
+    assert.equal(dismissed(icon), false);
+});
+
+const styled = (iconStyle) => load(allLevels, { ...CONFIG, iconStyle }, `<style>${CSS}</style>`);
+
+/** Style rules of the stylesheet by selector, also those inside media queries. */
+const rules = (doc, media = null) => {
+    const list = [...doc.styleSheets[0].cssRules];
+    const scope = media ? list.filter((r) => r.media?.mediaText === media).flatMap((r) => [...r.cssRules]) : list;
+    return scope
+        .filter((rule) => rule.selectorText)
+        .flatMap((rule) => rule.selectorText.split(',').map((selector) => [selector.trim(), rule.style]));
+};
+const declared = (doc, selector, property, media) =>
+    rules(doc, media)
+        .filter(([name]) => name === selector)
+        .map(([, style]) => style.getPropertyValue(property))
+        .filter(Boolean)
+        .pop();
+
+test('stylesheet: the styles differ and use the configured colors', async () => {
+    const width = {};
+    for (const iconStyle of ['circle', 'dot', 'badge']) {
+        const doc = await styled(iconStyle);
+        const style = doc.defaultView.getComputedStyle(levels(doc)[1]);
+        width[iconStyle] = style.width;
+        assert.equal(declared(doc, '.priority-icon', 'background-color'), 'var(--priority-color)');
+        assert.equal(declared(doc, '.priority-icon', 'color'), 'var(--priority-text-color)');
+    }
+    assert.equal(width.badge, 'auto');
+    assert.equal(width.dot, '10px');
+    assert.notEqual(width.circle, width.dot);
+});
+
+test('stylesheet: every dot has its own look', async () => {
+    const doc = await styled('dot');
+    const looks = levels(doc).map((icon) => {
+        const style = doc.defaultView.getComputedStyle(icon);
+        return [style.background, style.backgroundImage, style.outline].join('|');
+    });
+    assert.equal(new Set(looks).size, 4, looks.join('\n'));
+});
+
+test('stylesheet: only the emergency icon pulses, not with reduced motion', async () => {
+    const doc = await styled('circle');
+    const pulse = levels(doc).map((icon) => /priority-pulse/.test(doc.defaultView.getComputedStyle(icon).animation));
+    assert.deepEqual(pulse, [true, false, false, false]);
+    const reduced = '(prefers-reduced-motion: reduce)';
+    assert.equal(declared(doc, '.priority-icon.priority-emergency', 'animation', reduced), 'none');
+});
+
+test('stylesheet: the tooltip opens on hover and focus, Escape closes it', async () => {
+    const doc = await styled('circle');
+    for (const pseudo of ['::before', '::after']) {
+        assert.equal(declared(doc, `.priority-icon[data-tooltip]${pseudo}`, 'visibility'), 'hidden');
+        for (const state of [
+            '.priority-icon[data-tooltip]:hover',
+            '.priority-icon[data-tooltip]:focus-visible',
+            'a:focus-visible .priority-icon[data-tooltip]',
+        ]) {
+            assert.equal(declared(doc, state + pseudo, 'visibility'), 'visible', state);
+        }
+        assert.equal(
+            declared(doc, `.priority-icon.priority-icon--dismissed[data-tooltip]${pseudo}`, 'display'),
+            'none'
+        );
+    }
+});
+
+test('stylesheet: shortened queue columns show the tooltip and shorten the badge', async () => {
+    const doc = await styled('badge');
+    assert.equal(declared(doc, '.truncate:has(.priority-icon[data-tooltip])', 'overflow'), 'visible');
+    assert.equal(declared(doc, '.truncate .priority-icon.priority-icon--badge', 'text-overflow'), 'ellipsis');
+});
+
+test('stylesheet: the help cursor belongs to the tooltip', async () => {
+    const doc = await styled('circle');
+    assert.equal(declared(doc, '.priority-icon', 'cursor'), undefined);
+    assert.equal(declared(doc, '.priority-icon[data-tooltip]', 'cursor'), 'help');
 });

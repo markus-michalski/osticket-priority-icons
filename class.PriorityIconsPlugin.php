@@ -120,13 +120,6 @@ class PriorityIconsPlugin extends Plugin
      */
     private const LEVELS = [1 => 'emergency', 2 => 'high', 3 => 'normal', 4 => 'low'];
 
-    private const DEFAULT_COLORS = [
-        'emergency' => '#dc3545',
-        'high'      => '#fd7e14',
-        'normal'    => '#ffc107',
-        'low'       => '#28a745',
-    ];
-
     private const ICON_STYLES = ['circle', 'badge', 'dot'];
 
     /**
@@ -317,7 +310,7 @@ class PriorityIconsPlugin extends Plugin
      */
     private function getColors(): array
     {
-        $colors = self::DEFAULT_COLORS;
+        $colors = PriorityIconsConfig::DEFAULT_COLORS;
         $pluginConfig = $this->getInstanceConfig();
 
         foreach (array_keys($colors) as $level) {
