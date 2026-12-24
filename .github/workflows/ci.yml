@@ -43,6 +43,9 @@ jobs:
       - name: Run PHPUnit Tests
         run: vendor/bin/phpunit --testdox --no-coverage
 
+      - name: Run PHPStan
+        run: composer analyse -- --no-progress
+
   javascript-tests:
     name: JavaScript Tests (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
