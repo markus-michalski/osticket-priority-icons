@@ -6,7 +6,6 @@
  *
  * @package    osTicket\Plugins\PriorityIcons
  * @author     Markus Michalski
- * @version    1.0.0
  */
 
 (function (window, document) {

@@ -14,7 +14,6 @@
  *
  * @package    osTicket\Plugins\PriorityIcons
  * @author     Markus Michalski
- * @version    1.0.0
  * @license    GPL-2.0-or-later
  */
 
@@ -405,7 +404,8 @@ class PriorityIconsPlugin extends Plugin
         $script = $_SERVER['SCRIPT_NAME'] ?? '';
         $action = $_REQUEST['a'] ?? '';
 
-        return str_starts_with($script, ROOT_PATH . 'scp/')
+        return is_string($script)
+            && str_starts_with($script, ROOT_PATH . 'scp/')
             && !in_array(basename($script), self::NON_PAGE_SCRIPTS, true)
             && !(is_string($action) && in_array(strtolower($action), self::DOWNLOAD_ACTIONS, true));
     }
@@ -418,6 +418,7 @@ class PriorityIconsPlugin extends Plugin
     private function isAjaxRequest(): bool
     {
         $xRequestedWith = $_SERVER['HTTP_X_REQUESTED_WITH'] ?? '';
-        return strtolower($xRequestedWith) === 'xmlhttprequest';
+
+        return is_string($xRequestedWith) && strtolower($xRequestedWith) === 'xmlhttprequest';
     }
 }

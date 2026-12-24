@@ -94,6 +94,8 @@ if (!class_exists('Plugin')) {
 
         /**
          * Returns the instance even if its settings could not be saved, as osTicket does.
+         *
+         * @return PluginInstance|false
          */
         public function addInstance($vars, &$errors)
         {
@@ -112,6 +114,9 @@ if (!class_exists('Plugin')) {
             return $instance;
         }
 
+        /**
+         * @return PluginConfig|null
+         */
         public function getConfig(?PluginInstance $instance = null, $defaults = [])
         {
             if ((!isset($this->config) || $instance) && ($class = $this->config_class)) {
@@ -153,6 +158,9 @@ if (!class_exists('PluginInstance')) {
             return ['name' => $this->name, 'notes' => $this->notes, 'isactive' => $this->enabled ? 1 : 0];
         }
 
+        /**
+         * @return PluginConfig|null
+         */
         public function getConfig($defaults = [])
         {
             if (!isset($this->config) && ($class = $this->plugin->config_class)) {
@@ -233,6 +241,9 @@ if (!class_exists('PluginConfig')) {
             return $this->values[$key] ?? $this->defaults[$key] ?? $default;
         }
 
+        /**
+         * @return array<string, mixed>
+         */
         public function getInfo()
         {
             return array_merge($this->defaults, $this->values);

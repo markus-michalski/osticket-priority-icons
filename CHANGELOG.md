@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Renamed, additional and translated priorities get an icon, the plugin reads them from osTicket
 
 ### Changed
+- PHP 8.2, 8.3 or 8.4 is required, the versions osTicket 1.18.2 to 1.18.5 support
 - The urgency of a priority selects its level and color, no longer its name
 - The circle is 16px instead of 12px to make room for the symbol
 - Each priority level has its own symbol, so priorities can be told apart without color
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The preview in the queue editor shows the priority as text
 
 ### Fixed
+- `LICENSE` contains the full text of the GPL-2.0
 - The settings reject invalid colors with a message. Icons with an invalid color saved earlier have the default color. Correct or empty this color before you save other settings
 - The pulse of emergency priorities uses the configured color
 - Screen readers read the name of a priority once
@@ -116,5 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BEM naming convention
 - TreeWalker API for efficient DOM scanning
 
-[Unreleased]: https://github.com/markus-michalski/osticket-priority-icons/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/markus-michalski/osticket-prioritiy-icons/releases/tag/v1.0.0
+[Unreleased]: https://github.com/markus-michalski/osticket-priority-icons/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.3
+[1.0.2]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.2
+[1.0.1]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.1
+[1.0.0]: https://github.com/markus-michalski/osticket-priority-icons/releases/tag/v1.0.0

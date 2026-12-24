@@ -1,7 +1,7 @@
 # =============================================================================
 # Priority Icons Plugin - Static Assets Access Control
 # =============================================================================
-# Allow direct web access to plugin assets (CSS, JS)
+# The plugin inserts the CSS and JS inline, pages do not load these files by URL
 # Prevent PHP execution in this directory for security
 
 # Allow access to static files
