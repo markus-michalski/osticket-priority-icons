@@ -26,7 +26,7 @@ if (!defined('ROOT_PATH')) {
 // =============================================================================
 
 if (!class_exists('Plugin')) {
-    abstract class Plugin
+    class Plugin
     {
         public $config_class = null;
 
@@ -44,8 +44,6 @@ if (!class_exists('Plugin')) {
         {
             $this->id = $id;
         }
-
-        abstract public function bootstrap(): void;
 
         public function getId(): int
         {
@@ -135,6 +133,8 @@ if (!class_exists('PluginInstance')) {
         private Plugin $plugin;
         private int $id;
         private bool $enabled = false;
+        private string $name = '';
+        private string $notes = '';
         private ?PluginConfig $config = null;
 
         public function __construct(Plugin $plugin, int $id)
@@ -146,6 +146,11 @@ if (!class_exists('PluginInstance')) {
         public function isEnabled(): bool
         {
             return $this->enabled;
+        }
+
+        public function getInfo(): array
+        {
+            return ['name' => $this->name, 'notes' => $this->notes, 'isactive' => $this->enabled ? 1 : 0];
         }
 
         public function getConfig($defaults = [])
@@ -164,7 +169,7 @@ if (!class_exists('PluginInstance')) {
 
         /**
          * Saves the settings like the POST request that installs a plugin: the values come
-         * from $vars only, a missing one is saved as empty and not as the field default.
+         * from $vars only, a missing switch or text field is saved as off or empty.
          */
         public function update($vars, &$errors): bool
         {
@@ -173,6 +178,8 @@ if (!class_exists('PluginInstance')) {
             }
 
             $this->enabled = (bool) $vars['isactive'];
+            $this->name = $vars['name'];
+            $this->notes = $vars['notes'];
             // The next request reads the saved values
             $this->config = null;
 

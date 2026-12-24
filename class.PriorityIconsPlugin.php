@@ -84,7 +84,7 @@ class PriorityIconsPlugin extends Plugin
             'isactive' => 1,
             'notes'    => 'Automatically created during installation',
         ];
-        // osTicket saves a setting that is missing here as empty, not as its default
+        // osTicket saves switches and text fields that are missing here as off or empty
         $vars += (new PriorityIconsConfig(null))->getInfo();
 
         $errors = [];

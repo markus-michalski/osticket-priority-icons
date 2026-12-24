@@ -73,7 +73,10 @@ class PriorityIconsPluginTest extends TestCase
     public function enableCreatesAnActiveInstance(): void
     {
         $this->assertTrue($this->plugin->enable());
-        $this->assertCount(1, $this->plugin->getActiveInstances());
+        $this->assertSame(
+            [['name' => 'Test Plugin', 'notes' => 'Automatically created during installation', 'isactive' => 1]],
+            array_map(fn(\PluginInstance $i): array => $i->getInfo(), $this->plugin->getActiveInstances())
+        );
     }
 
     #[Test]
@@ -85,11 +88,13 @@ class PriorityIconsPluginTest extends TestCase
         $log = (string) tempnam(sys_get_temp_dir(), 'priority-icons');
         $errorLog = (string) ini_set('error_log', $log);
 
-        $result = $this->plugin->enable();
-
-        ini_set('error_log', $errorLog);
-        $message = (string) file_get_contents($log);
-        unlink($log);
+        try {
+            $result = $this->plugin->enable();
+            $message = (string) file_get_contents($log);
+        } finally {
+            ini_set('error_log', $errorLog);
+            unlink($log);
+        }
 
         $this->assertFalse($result);
         $this->assertStringContainsString($logged, $message);
@@ -557,7 +562,7 @@ class PriorityIconsPluginTest extends TestCase
     private function addInstance(array $settings = []): void
     {
         $errors = [];
-        $vars = $settings + ['name' => 'Test', 'isactive' => 1];
+        $vars = $settings + ['name' => 'Test', 'notes' => '', 'isactive' => 1];
         $defaults = (new \PriorityIconsConfig(null))->getInfo();
 
         $this->assertInstanceOf(\PluginInstance::class, $this->plugin->addInstance($vars + $defaults, $errors));
