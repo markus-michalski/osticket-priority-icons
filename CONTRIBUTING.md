@@ -19,7 +19,7 @@ composer install
 
 - **Language:** PHP 8.1+, JavaScript (ES6+), CSS
 - **PHP Standard:** PSR-12
-- **Static Analysis:** PHPStan (`./vendor/bin/phpstan`)
+- **Static Analysis:** PHPStan (`composer analyse`), osTicket classes come from the stubs in `tests/bootstrap.php`
 - **Comments:** English
 - **Testing:** PHPUnit 11 with PHP 8 attributes (`#[Test]`, `#[CoversClass]`)
 
@@ -36,9 +36,9 @@ assets/
 
 ### Key Design Decisions
 
-- CSS-only tooltips (no JavaScript dependency for hover info)
+- Tooltips are drawn with CSS, JavaScript only closes them with Escape
 - Pulsing animation for Emergency priority
-- WCAG-compliant accessibility
+- Priorities can be told apart without color, screen readers get the name once
 - Zero core file modifications
 
 ## Testing
@@ -52,12 +52,12 @@ npm ci
 npm test
 
 # Static analysis
-./vendor/bin/phpstan analyse
+composer analyse
 ```
 
 ## CI
 
-GitHub Actions on push/PR to main: PHPUnit and the JavaScript tests.
+GitHub Actions on push/PR to main: PHPUnit, PHPStan and the JavaScript tests.
 
 ## Commits
 

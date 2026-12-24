@@ -6,9 +6,10 @@ Replaces priority text labels with visual color-coded icons in osTicket's Staff 
 
 - Visual priority indicators (Emergency, High, Normal, Low)
 - Color-coded icons with Bootstrap-inspired palette
-- CSS-only tooltips showing priority name
+- A symbol for each level, so priorities can be told apart without color
+- Tooltips with the priority name, by mouse and keyboard
 - Pulsing animation for Emergency tickets
-- WCAG-compliant accessibility support
+- Screen readers read the name of the priority once
 - PJAX-compatible (works with dynamic navigation)
 - Zero core file modifications
 
@@ -22,7 +23,7 @@ Replaces priority text labels with visual color-coded icons in osTicket's Staff 
 ### After
 | Emergency | High | Normal | Low |
 |-----------|------|--------|-----|
-| Red Circle (pulsing) | Orange Circle | Yellow Circle | Green Circle |
+| Red circle, exclamation mark (pulsing) | Orange circle, arrow up | Yellow circle, line | Green circle, arrow down |
 
 ## Requirements
 
@@ -61,7 +62,7 @@ After installation, configure the plugin in Admin Panel > Manage > Plugins > Pri
 | Option | Default | Description |
 |--------|---------|-------------|
 | Enable Priority Icons | Yes | Master toggle for the plugin |
-| Show Tooltips | Yes | Display priority name on hover |
+| Show Tooltips | Yes | Display priority name on hover and keyboard focus |
 | Icon Style | Circle | Visual style (Circle, Badge, Dot) |
 | Emergency Color | #dc3545 | Red color for emergency |
 | High Color | #fd7e14 | Orange color for high |
@@ -92,40 +93,27 @@ Signal::connect('apps.scp', [$this, 'injectAssets'], 'PriorityIconsPlugin');
 
 ### Performance
 
-- TreeWalker with early-exit filtering
+- Scans priority fields only
 - Debounced MutationObserver (100ms)
 - Cache-busting via file modification time
 - Deferred script loading
 
 ### Accessibility
 
-- Screen reader text (`.sr-only` class)
-- `aria-label` attributes on icons
+- Priorities can be told apart without color
+- Screen readers read the name of the priority once
+- The tooltip works with mouse and keyboard, Escape closes it
 - `prefers-reduced-motion` support
-- Native browser tooltips
 
 ## Customization
-
-### Custom Colors via CSS
-
-Override colors in your osTicket theme:
-
-```css
-:root {
-    --priority-emergency: #ff0000;
-    --priority-high: #ff6600;
-    --priority-normal: #ffcc00;
-    --priority-low: #00cc00;
-}
-```
 
 ### Icon Styles
 
 Three built-in styles via admin config:
 
-- **Circle** (default): Solid colored circle
-- **Badge**: Rounded badge with optional text
-- **Dot**: Minimal 8px indicator
+- **Circle** (default): Colored circle with a symbol
+- **Badge**: Rounded badge with the name of the priority, without a tooltip
+- **Dot**: Small dot, the fill shows the level
 
 ## Troubleshooting
 
@@ -135,22 +123,18 @@ Three built-in styles via admin config:
 2. Check browser console for JavaScript errors
 3. Ensure assets are accessible (check `.htaccess`)
 4. Clear browser cache
-5. After adding a priority column to a ticket queue, or after a failed export or print, reload the page once (F5)
+5. After adding or renaming a priority, after adding a priority column to a ticket queue, or after a failed export or print, reload the page once (F5)
 6. Only the built-in priority field gets icons, custom form fields of the type "Priority Level" stay text
 
 ### Icons Appear Twice
 
 If icons duplicate after navigation:
-- The plugin checks for `data-priority-icon` attribute
+- The plugin skips text inside of `.priority-wrapper`
 - If still duplicating, clear osTicket cache
 
 ### Custom Priority Names
 
-If you've renamed priorities (e.g., "Urgent" instead of "Emergency"):
-
-1. Edit `class.PriorityIconsPlugin.php`
-2. Update the `$priorityMap` array
-3. Clear browser cache
+The plugin reads the priorities from osTicket. The urgency of a priority selects its icon and color.
 
 ## Development
 

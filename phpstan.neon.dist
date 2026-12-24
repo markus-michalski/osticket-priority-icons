@@ -1,0 +1,9 @@
+parameters:
+    level: max
+    paths:
+        - class.PriorityIconsPlugin.php
+        - config.php
+        - plugin.php
+    # The test stubs also describe the osTicket classes for PHPStan
+    scanFiles:
+        - tests/bootstrap.php

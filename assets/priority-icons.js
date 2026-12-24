@@ -18,69 +18,34 @@
 
     /**
      * Plugin configuration from PHP (injected inline).
-     * Falls back to defaults if not available.
      *
-     * @type {Object}
+     * @type {{priorities: {name: string, level: string, color: string, textColor: string}[],
+     *         priorityColumns: number[], priorityLabel: string,
+     *         iconStyle: 'circle'|'badge'|'dot', showTooltip: boolean, debug: boolean}}
      */
-    const CONFIG = window.PriorityIconsConfig || {
-        priorities: {
-            // English names
-            Emergency: {
-                icon: 'exclamation-circle',
-                color: '#dc3545',
-                class: 'priority-emergency',
-            },
-            High: {
-                icon: 'arrow-up',
-                color: '#fd7e14',
-                class: 'priority-high',
-            },
-            Normal: {
-                icon: 'minus',
-                color: '#ffc107',
-                class: 'priority-normal',
-            },
-            Low: {
-                icon: 'arrow-down',
-                color: '#28a745',
-                class: 'priority-low',
-            },
-            // German names (Aliases)
-            Notfall: {
-                icon: 'exclamation-circle',
-                color: '#dc3545',
-                class: 'priority-emergency',
-            },
-            Hoch: {
-                icon: 'arrow-up',
-                color: '#fd7e14',
-                class: 'priority-high',
-            },
-            Niedrig: {
-                icon: 'arrow-down',
-                color: '#28a745',
-                class: 'priority-low',
-            },
-        },
-        priorityColumns: [],
-        priorityLabel: 'Priority',
-        debug: false,
+    const CONFIG = window.PriorityIconsConfig;
+    if (!CONFIG) {
+        return;
+    }
+
+    /**
+     * Priorities by name.
+     *
+     * @type {Map<string, {name: string, level: string, color: string, textColor: string}>}
+     */
+    const PRIORITIES = new Map(CONFIG.priorities.map((priority) => [priority.name, priority]));
+
+    /**
+     * Symbol of each level as SVG path: exclamation mark, arrow up, line, arrow down.
+     */
+    const SYMBOLS = {
+        emergency: 'M8 3v6M8 12.5v.5',
+        high: 'M8 13V3M4 7l4-4 4 4',
+        normal: 'M3.5 8h9',
+        low: 'M8 3v10M4 9l4 4 4-4',
     };
 
-    /**
-     * Priority names for text matching.
-     *
-     * @type {string[]}
-     */
-    const PRIORITY_NAMES = Object.keys(CONFIG.priorities);
-
-    /**
-     * Regex pattern for exact priority name match.
-     * Matches only if entire trimmed text equals a priority name.
-     *
-     * @type {RegExp}
-     */
-    const PRIORITY_REGEX = new RegExp(`^(${PRIORITY_NAMES.join('|')})$`);
+    const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
     // =========================================================================
     // Utility Functions
@@ -100,13 +65,13 @@
     /**
      * Check if element or any ancestor is already processed.
      * Prevents infinite recursion from MutationObserver re-processing
-     * sr-only text inside priority-wrapper elements.
+     * the name inside badges.
      *
      * @param {Element} element - Element to check
      * @returns {boolean} True if already processed
      */
     const isProcessed = (element) => {
-        return !!element.closest('[data-priority-icon], .priority-wrapper, .sr-only');
+        return !!element.closest('.priority-wrapper');
     };
 
     /**
@@ -124,80 +89,88 @@
     // =========================================================================
 
     /**
+     * Create the symbol of a level.
+     *
+     * @param {string} level - Level of the priority
+     * @returns {SVGSVGElement} Symbol, hidden from screen readers
+     */
+    const createSymbol = (level) => {
+        const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('aria-hidden', 'true');
+
+        const path = document.createElementNS(SVG_NAMESPACE, 'path');
+        path.setAttribute('d', SYMBOLS[level]);
+        svg.appendChild(path);
+
+        return svg;
+    };
+
+    /**
      * Create icon element for a priority.
      *
-     * @param {string} priority - Priority name (e.g., 'Emergency')
-     * @returns {HTMLSpanElement|null} Icon element or null if invalid priority
+     * @param {{name: string, level: string, color: string, textColor: string}} priority - Priority
+     * @param {boolean} focusable - Whether the keyboard has to reach the icon itself
+     * @returns {HTMLSpanElement} Icon element
      */
-    const createIcon = (priority) => {
-        const config = CONFIG.priorities[priority];
-        if (!config) {
-            return null;
+    const createIcon = (priority, focusable) => {
+        const icon = document.createElement('span');
+        icon.className = `priority-icon priority-icon--${CONFIG.iconStyle} priority-${priority.level}`;
+        icon.style.setProperty('--priority-color', priority.color);
+        icon.style.setProperty('--priority-text-color', priority.textColor);
+
+        if (CONFIG.iconStyle === 'badge') {
+            icon.textContent = priority.name;
+            return icon;
         }
 
-        const icon = document.createElement('span');
-        icon.className = `priority-icon ${config.class}`;
-        icon.setAttribute('title', priority);
-        icon.setAttribute('aria-label', `Priority: ${priority}`);
-        icon.style.setProperty('--priority-color', config.color);
+        icon.setAttribute('role', 'img');
+        icon.setAttribute('aria-label', priority.name);
+        if (CONFIG.iconStyle === 'circle') {
+            icon.appendChild(createSymbol(priority.level));
+        }
+        if (CONFIG.showTooltip) {
+            icon.dataset.tooltip = priority.name;
+            if (focusable) {
+                icon.tabIndex = 0;
+            }
+        }
 
         return icon;
     };
 
     /**
-     * Process a single text node and replace with icon if it matches.
+     * Replace a text node that contains the name of a priority with its icon.
      *
      * @param {Text} node - Text node to process
      * @returns {boolean} True if replacement was made
      */
     const processTextNode = (node) => {
-        const text = node.textContent.trim();
-
-        // Check if text is an exact priority match
-        if (!PRIORITY_REGEX.test(text)) {
-            return false;
-        }
-
-        const priority = text;
+        const priority = PRIORITIES.get(node.textContent.trim());
         const parent = node.parentElement;
 
         // Skip if already processed or no parent
-        if (!parent || isProcessed(parent)) {
+        if (!priority || !parent || isProcessed(parent)) {
             return false;
         }
 
-        // Create icon element
-        const icon = createIcon(priority);
-        if (!icon) {
-            return false;
-        }
-
-        // Create wrapper with icon and screen-reader text
         const wrapper = document.createElement('span');
         wrapper.className = 'priority-wrapper';
-        wrapper.appendChild(icon);
-
-        // Screen-reader text (hidden visually but accessible)
-        const srText = document.createElement('span');
-        srText.className = 'sr-only';
-        srText.textContent = priority;
-        wrapper.appendChild(srText);
+        // Inside a link the tooltip shows when the link has the focus
+        wrapper.appendChild(createIcon(priority, !parent.closest('a')));
 
         // Replace the text node with wrapper
         node.parentNode.replaceChild(wrapper, node);
-        markProcessed(wrapper, priority);
+        markProcessed(wrapper, priority.name);
 
         // Apply background tint to parent table cell
         const td = wrapper.closest('td');
         if (td) {
-            const cfg = CONFIG.priorities[priority];
-            if (cfg) {
-                td.style.setProperty('--priority-color', cfg.color);
-                td.setAttribute('data-priority-cell', '');
-            }
+            td.style.setProperty('--priority-color', priority.color);
+            td.setAttribute('data-priority-cell', '');
         }
 
-        log('Replaced:', priority);
+        log('Replaced:', priority.name);
 
         return true;
     };
@@ -209,23 +182,7 @@
      * @param {Element} root - Root element to start walking from
      */
     const walkAndReplace = (root) => {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-            acceptNode: (node) => {
-                const text = node.textContent.trim();
-
-                // Quick length check before regex (priority names are 3-9 chars)
-                if (text.length < 3 || text.length > 10) {
-                    return NodeFilter.FILTER_REJECT;
-                }
-
-                // Check if text matches a priority name
-                if (PRIORITY_REGEX.test(text)) {
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-
-                return NodeFilter.FILTER_REJECT;
-            },
-        });
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 
         // Collect nodes first (DOM modification during walk is problematic)
         const nodesToProcess = [];
@@ -408,6 +365,36 @@
         }
     };
 
+    /**
+     * Hide the visible tooltips with Escape.
+     *
+     * @param {KeyboardEvent} event - Key press
+     */
+    const handleKeydown = (event) => {
+        if (event.key !== 'Escape') {
+            return;
+        }
+        document.querySelectorAll('.priority-icon[data-tooltip]').forEach((icon) => {
+            if (icon.matches(':hover') || icon.closest(':focus')) {
+                icon.classList.add('priority-icon--dismissed');
+            }
+        });
+    };
+
+    /**
+     * Allow the tooltip again when the pointer or the focus leaves the icon.
+     *
+     * @param {Event} event - mouseout or focusout
+     */
+    const handleLeave = ({ target }) => {
+        target.classList.remove('priority-icon--dismissed');
+        if (target.tagName === 'A') {
+            target.querySelectorAll('.priority-icon--dismissed').forEach((icon) => {
+                icon.classList.remove('priority-icon--dismissed');
+            });
+        }
+    };
+
     // =========================================================================
     // Initialization
     // =========================================================================
@@ -426,6 +413,12 @@
         if (typeof jQuery !== 'undefined') {
             jQuery(document).on('pjax:end', handlePjaxEnd);
             log('PJAX handler registered');
+        }
+
+        if (CONFIG.showTooltip) {
+            document.addEventListener('keydown', handleKeydown);
+            document.addEventListener('mouseout', handleLeave);
+            document.addEventListener('focusout', handleLeave);
         }
 
         // MutationObserver as backup for dynamic content

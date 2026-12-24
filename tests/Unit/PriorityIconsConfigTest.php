@@ -421,6 +421,53 @@ class PriorityIconsConfigTest extends TestCase
         );
     }
 
+    #[Test]
+    #[DataProvider('submittedColorProvider')]
+    public function submittedColorIsChecked(string $submitted, ?string $saved): void
+    {
+        foreach (array_column(self::colorFieldKeysProvider(), 0) as $key) {
+            $field = $this->config->getOptions()[$key];
+            $field->value = $submitted;
+
+            $clean = $field->getClean();
+
+            if ($saved === null) {
+                $this->assertCount(1, $field->errors());
+                $this->assertStringContainsString('#dc3545', $field->errors()[0]);
+            } else {
+                $this->assertSame([], $field->errors());
+                $this->assertSame($saved, $clean);
+            }
+        }
+    }
+
+    public static function submittedColorProvider(): array
+    {
+        return [
+            'six digits'         => ['#12abEF', '#12abEF'],
+            'three digits'       => ['#fff', '#fff'],
+            'spaces around'      => [' #ffffff ', '#ffffff'],
+            'empty, use default' => ['', ''],
+            'four digits'        => ['#1234', null],
+            'five digits'        => ['#12345', null],
+            'seven digits'       => ['#1234567', null],
+            'no hash'            => ['ffffff', null],
+            'no hex digit'       => ['#gggggg', null],
+            'color name'         => ['red', null],
+            'zero'               => ['0', null],
+        ];
+    }
+
+    /**
+     * osTicket reads the size of a text field from its configuration only.
+     */
+    #[Test]
+    #[DataProvider('colorFieldKeysProvider')]
+    public function colorFieldLimitsTheInput(string $key): void
+    {
+        $this->assertSame(['size' => 10, 'length' => 7], $this->config->getOptions()[$key]->get('configuration'));
+    }
+
     // =========================================================================
     // Tests: Configuration Access
     // =========================================================================

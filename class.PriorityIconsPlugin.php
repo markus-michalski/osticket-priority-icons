@@ -116,56 +116,11 @@ class PriorityIconsPlugin extends Plugin
     private bool $assetsInjected = false;
 
     /**
-     * Priority-to-visual mapping configuration.
-     *
-     * Each priority level maps to:
-     * - icon: Font Awesome or custom icon identifier
-     * - color: Hex color code for the indicator
-     * - class: CSS class for styling
-     *
-     * Supports both English and German priority names.
-     *
-     * @var array<string, array{icon: string, color: string, class: string}>
+     * Level of a priority by its urgency in osTicket, 1 is the most urgent one.
      */
-    private array $priorityMap = [
-        // English names
-        'Emergency' => [
-            'icon'  => 'exclamation-circle',
-            'color' => '#dc3545',
-            'class' => 'priority-emergency',
-        ],
-        'High' => [
-            'icon'  => 'arrow-up',
-            'color' => '#fd7e14',
-            'class' => 'priority-high',
-        ],
-        'Normal' => [
-            'icon'  => 'minus',
-            'color' => '#ffc107',
-            'class' => 'priority-normal',
-        ],
-        'Low' => [
-            'icon'  => 'arrow-down',
-            'color' => '#28a745',
-            'class' => 'priority-low',
-        ],
-        // German names (Aliases)
-        'Notfall' => [
-            'icon'  => 'exclamation-circle',
-            'color' => '#dc3545',
-            'class' => 'priority-emergency',
-        ],
-        'Hoch' => [
-            'icon'  => 'arrow-up',
-            'color' => '#fd7e14',
-            'class' => 'priority-high',
-        ],
-        'Niedrig' => [
-            'icon'  => 'arrow-down',
-            'color' => '#28a745',
-            'class' => 'priority-low',
-        ],
-    ];
+    private const LEVELS = [1 => 'emergency', 2 => 'high', 3 => 'normal', 4 => 'low'];
+
+    private const ICON_STYLES = ['circle', 'badge', 'dot'];
 
     /**
      * Bootstrap the plugin by setting up output buffer-based asset injection.
@@ -317,53 +272,83 @@ class PriorityIconsPlugin extends Plugin
     }
 
     /**
-     * Build priority map with admin-configured colors merged in.
+     * Get the priorities of the helpdesk with their level and color.
      *
-     * Reads color settings from plugin instance config and overrides
-     * the hardcoded defaults in $priorityMap.
+     * osTicket has no limit for the urgency. Priorities outside of the four levels
+     * get the nearest one.
      *
-     * @return array<string, array{icon: string, color: string, class: string}>
+     * @return list<array{name: string, level: string, color: string, textColor: string}>
      */
-    private function getEffectivePriorityMap(): array
+    private function getPriorities(): array
     {
-        $map = $this->priorityMap;
+        $colors = $this->getColors();
+        $priorities = [];
 
-        try {
-            $pluginConfig = $this->getInstanceConfig();
-            if (!$pluginConfig) {
-                return $map;
+        foreach (\Priority::objects()->values_flat('priority_desc', 'priority_urgency') as [$name, $urgency]) {
+            $name = trim((string) $name);
+            // An empty name would match every blank text in a priority field
+            if ($name === '') {
+                continue;
             }
 
-            // Map config keys to priority names (including aliases)
-            $colorMapping = [
-                'color_emergency' => ['Emergency', 'Notfall'],
-                'color_high'      => ['High', 'Hoch'],
-                'color_normal'    => ['Normal'],
-                'color_low'       => ['Low', 'Niedrig'],
+            $level = self::LEVELS[max(1, min(4, (int) $urgency))];
+            $priorities[] = [
+                'name'      => $name,
+                'level'     => $level,
+                'color'     => $colors[$level],
+                'textColor' => $this->getTextColor($colors[$level]),
             ];
-
-            foreach ($colorMapping as $configKey => $priorityNames) {
-                $color = $pluginConfig->get($configKey);
-                if (!$color || !preg_match('/^#[0-9a-fA-F]{3,6}$/', $color)) {
-                    continue;
-                }
-                foreach ($priorityNames as $name) {
-                    if (isset($map[$name])) {
-                        $map[$name]['color'] = $color;
-                    }
-                }
-            }
-        } catch (\Throwable $e) {
-            // Fallback to hardcoded defaults on any error
         }
 
-        return $map;
+        return $priorities;
+    }
+
+    /**
+     * Get the color of each level, the default one if the setting is empty or invalid.
+     *
+     * @return array<string, string>
+     */
+    private function getColors(): array
+    {
+        $colors = PriorityIconsConfig::DEFAULT_COLORS;
+        $pluginConfig = $this->getInstanceConfig();
+
+        foreach (array_keys($colors) as $level) {
+            $color = $pluginConfig?->get('color_' . $level);
+            if (is_string($color) && preg_match(PriorityIconsConfig::COLOR_PATTERN, $color)) {
+                $colors[$level] = $color;
+            }
+        }
+
+        return $colors;
+    }
+
+    /**
+     * Get the text color for a background: white if its contrast reaches 4.5:1 (WCAG 1.4.3),
+     * otherwise black, which always does then.
+     *
+     * @param string $background Color with 3 or 6 hex digits
+     */
+    private function getTextColor(string $background): string
+    {
+        $hex = substr($background, 1);
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+
+        $luminance = 0.0;
+        foreach ([0.2126, 0.7152, 0.0722] as $i => $weight) {
+            $channel = hexdec(substr($hex, 2 * $i, 2)) / 255;
+            $luminance += $weight * ($channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4);
+        }
+
+        return 1.05 / ($luminance + 0.05) >= 4.5 ? '#fff' : '#000';
     }
 
     /**
      * Build inline JavaScript configuration script.
      *
-     * Passes priority mapping from PHP to JavaScript via
+     * Passes the priorities from PHP to JavaScript via
      * window.PriorityIconsConfig object.
      *
      * Uses secure JSON encoding flags to prevent XSS:
@@ -374,10 +359,15 @@ class PriorityIconsPlugin extends Plugin
      */
     private function buildConfigScript(): string
     {
+        $pluginConfig = $this->getInstanceConfig();
+        $iconStyle = $pluginConfig?->get('icon_style');
+
         $config = [
-            'priorities'      => $this->getEffectivePriorityMap(),
+            'priorities'      => $this->getPriorities(),
             'priorityColumns' => $this->getPriorityColumnIds(),
             'priorityLabel'   => __('Priority'),
+            'iconStyle'       => in_array($iconStyle, self::ICON_STYLES, true) ? $iconStyle : 'circle',
+            'showTooltip'     => (bool) $pluginConfig?->get('show_tooltip'),
             'debug'           => false,
         ];
 

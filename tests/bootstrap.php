@@ -248,6 +248,10 @@ if (!class_exists('PluginConfig')) {
             foreach ($this->getOptions() as $name => $field) {
                 $field->value = $vars[$name] ?? null;
                 $data[$name] = $field->to_database($field->getClean());
+                // osTicket shows these at the field and does not save the form
+                if ($field->errors()) {
+                    return false;
+                }
             }
             self::$table[$this->namespace] = $data;
 
@@ -268,6 +272,9 @@ if (!class_exists('FormField')) {
         /** Submitted value */
         public $value = null;
 
+        /** @var string[] */
+        private array $errors = [];
+
         public function __construct(array $config = [])
         {
             $this->config = $config;
@@ -285,7 +292,36 @@ if (!class_exists('FormField')) {
 
         public function getClean()
         {
-            return $this->value ?? $this->parse(null) ?? ($this->get('default') ?: null);
+            $value = $this->value ?? $this->parse(null);
+            foreach ((array) $this->get('cleaners') as $cleaner) {
+                $value = $cleaner($this, $value);
+            }
+            $value ??= $this->get('default') ?: null;
+
+            $this->errors = [];
+            $this->validateEntry($value);
+
+            return $value;
+        }
+
+        public function validateEntry($value)
+        {
+            foreach ((array) $this->get('validators') as $validator) {
+                $validator($this, $value);
+            }
+        }
+
+        public function addError($message, $index = false)
+        {
+            $this->errors[] = $message;
+        }
+
+        /**
+         * @return string[]
+         */
+        public function errors()
+        {
+            return $this->errors;
         }
 
         public function parse($value)
@@ -354,20 +390,23 @@ if (!class_exists('TextboxField')) {
     {
         public function parse($value)
         {
-            return trim((string) $value);
+            return strip_tags((string) $value);
         }
     }
 }
 
 // =============================================================================
-// Mock: QueueColumn Model (ticket queue columns)
+// Mock: Database Models
 // =============================================================================
 
-if (!class_exists('QueueColumn')) {
-    class QueueColumn
+if (!class_exists('VerySimpleModel')) {
+    /**
+     * Combines the model and the query set osTicket returns from objects().
+     */
+    abstract class VerySimpleModel
     {
-        /** @var array<int, array{id: string, primary: string}> Simulated table */
-        public static array $rows = [];
+        /** @var array<class-string, array<int, array<string, string>>> Simulated tables */
+        public static array $tables = [];
 
         /** Simulated database error */
         public static ?\Throwable $error = null;
@@ -375,16 +414,23 @@ if (!class_exists('QueueColumn')) {
         /** @var array<string, string> */
         private array $criteria = [];
 
-        public static function objects(): self
+        final public function __construct()
+        {
+        }
+
+        public static function objects(): static
         {
             if (self::$error !== null) {
                 throw self::$error;
             }
 
-            return new self();
+            return new static();
         }
 
-        public function filter(array $criteria): self
+        /**
+         * @param array<string, string> $criteria
+         */
+        public function filter(array $criteria): static
         {
             $this->criteria = $criteria;
             return $this;
@@ -396,7 +442,7 @@ if (!class_exists('QueueColumn')) {
         public function values_flat(string ...$fields): array
         {
             $rows = array_filter(
-                self::$rows,
+                self::$tables[static::class] ?? [],
                 fn(array $row): bool => array_intersect_assoc($this->criteria, $row) === $this->criteria
             );
 
@@ -405,6 +451,18 @@ if (!class_exists('QueueColumn')) {
                 array_values($rows)
             );
         }
+    }
+}
+
+if (!class_exists('QueueColumn')) {
+    class QueueColumn extends VerySimpleModel
+    {
+    }
+}
+
+if (!class_exists('Priority')) {
+    class Priority extends VerySimpleModel
+    {
     }
 }
 
