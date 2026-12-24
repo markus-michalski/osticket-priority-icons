@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Renamed, additional and translated priorities get an icon, the plugin reads them from osTicket
 
 ### Changed
+- PHP 8.2, 8.3 or 8.4 is required, the versions osTicket 1.18 supports
 - The urgency of a priority selects its level and color, no longer its name
 - The circle is 16px instead of 12px to make room for the symbol
 - Each priority level has its own symbol, so priorities can be told apart without color

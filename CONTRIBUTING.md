@@ -10,14 +10,14 @@ composer install
 
 ## Requirements
 
-- PHP 8.1+
+- PHP 8.2, 8.3 or 8.4
 - osTicket 1.18.x (for integration testing)
 - Modern browser (ES6+ support)
 - Composer
 
 ## Code Style
 
-- **Language:** PHP 8.1+, JavaScript (ES6+), CSS
+- **Language:** PHP 8.2–8.4, JavaScript (ES6+), CSS
 - **PHP Standard:** PSR-12
 - **Static Analysis:** PHPStan (`composer analyse`), osTicket classes come from the stubs in `tests/bootstrap.php`
 - **Comments:** English

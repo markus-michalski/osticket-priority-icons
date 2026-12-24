@@ -28,7 +28,7 @@ Replaces priority text labels with visual color-coded icons in osTicket's Staff 
 ## Requirements
 
 - osTicket 1.18.x
-- PHP 8.1 or higher
+- PHP 8.2, 8.3 or 8.4
 - Modern browser (ES6+ support)
 
 ## Installation
