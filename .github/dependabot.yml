@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Keeps the SHA-pinned GitHub Actions and their version comments up to date
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Tools for the JavaScript tests. Composer is not listed: composer.lock is not
+  # committed, so CI always installs the latest versions that composer.json allows
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
