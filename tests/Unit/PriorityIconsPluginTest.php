@@ -181,7 +181,7 @@ class PriorityIconsPluginTest extends TestCase
             'ticket queue'          => ['/osticket/scp/tickets.php', true],
             'dashboard'             => ['/osticket/scp/index.php', true],
             'staff app'             => ['/osticket/scp/apps/dispatcher.php', true],
-            'staff ajax'            => ['/osticket/scp/ajax.php', false],
+            'plugin page'           => ['/osticket/scp/ajax.php', true],
             'staff cron image'      => ['/osticket/scp/autocron.php', false],
             'staff export'          => ['/osticket/scp/export.php', false],
             'staff logo'            => ['/osticket/scp/logo.php', false],

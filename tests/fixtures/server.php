@@ -19,6 +19,10 @@ switch ($_GET['response'] ?? 'page') {
         header('Content-Disposition: attachment; filename="page.html"');
         break;
 
+    case 'json':
+        header('Content-Type: application/json');
+        break;
+
     case 'large':
         // More than the memory limit of the server process
         $file = tmpfile();
