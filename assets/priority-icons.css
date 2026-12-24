@@ -128,14 +128,14 @@
    CSS-only Tooltip
    ========================================================================== */
 
-/**
- * Tooltip content (::after pseudo-element).
- * Shows the priority name on hover and keyboard focus if the setting is on.
- */
 .priority-icon[data-tooltip] {
     cursor: help;
 }
 
+/**
+ * Tooltip content (::after pseudo-element).
+ * Shows the priority name on hover and keyboard focus if the setting is on.
+ */
 .priority-icon[data-tooltip]::after {
     content: attr(data-tooltip);
     position: absolute;

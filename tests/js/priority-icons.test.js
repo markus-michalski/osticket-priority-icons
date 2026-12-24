@@ -403,6 +403,7 @@ test('stylesheet: the tooltip opens on hover and focus, Escape closes it', async
             'a:focus-visible .priority-icon[data-tooltip]',
         ]) {
             assert.equal(declared(doc, state + pseudo, 'visibility'), 'visible', state);
+            assert.equal(declared(doc, state + pseudo, 'opacity'), '1', state);
         }
         assert.equal(
             declared(doc, `.priority-icon.priority-icon--dismissed[data-tooltip]${pseudo}`, 'display'),
@@ -411,10 +412,22 @@ test('stylesheet: the tooltip opens on hover and focus, Escape closes it', async
     }
 });
 
+test('stylesheet: symbol, tooltip text and focus ring are drawn', async () => {
+    const doc = await styled('circle');
+    assert.equal(declared(doc, '.priority-icon svg', 'stroke').toLowerCase(), 'currentcolor');
+    assert.match(declared(doc, '.priority-icon:focus-visible', 'outline'), /solid/);
+    // jsdom does not keep attr()
+    assert.match(CSS, /\.priority-icon\[data-tooltip\]::after \{\s*content: attr\(data-tooltip\);/);
+});
+
 test('stylesheet: shortened queue columns show the tooltip and shorten the badge', async () => {
     const doc = await styled('badge');
     assert.equal(declared(doc, '.truncate:has(.priority-icon[data-tooltip])', 'overflow'), 'visible');
-    assert.equal(declared(doc, '.truncate .priority-icon.priority-icon--badge', 'text-overflow'), 'ellipsis');
+    const badge = '.truncate .priority-icon.priority-icon--badge';
+    assert.deepEqual(
+        ['display', 'max-width', 'overflow', 'text-overflow'].map((property) => declared(doc, badge, property)),
+        ['inline-block', '100%', 'hidden', 'ellipsis']
+    );
 });
 
 test('stylesheet: the help cursor belongs to the tooltip', async () => {
