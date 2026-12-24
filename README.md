@@ -92,7 +92,7 @@ Signal::connect('apps.scp', [$this, 'injectAssets'], 'PriorityIconsPlugin');
 
 ### Performance
 
-- TreeWalker with early-exit filtering
+- Scans priority fields only
 - Debounced MutationObserver (100ms)
 - Cache-busting via file modification time
 - Deferred script loading
@@ -146,11 +146,15 @@ If icons duplicate after navigation:
 
 ### Custom Priority Names
 
-If you've renamed priorities (e.g., "Urgent" instead of "Emergency"):
+The plugin reads the priorities from osTicket, so renamed and additional priorities get an icon without
+further setup. Color and icon depend on the urgency of the priority:
 
-1. Edit `class.PriorityIconsPlugin.php`
-2. Update the `$priorityMap` array
-3. Clear browser cache
+| Urgency in osTicket | Shown as |
+|---------------------|----------|
+| 0 or 1 | Emergency |
+| 2 | High |
+| 3 | Normal |
+| 4 and above | Low |
 
 ## Development
 

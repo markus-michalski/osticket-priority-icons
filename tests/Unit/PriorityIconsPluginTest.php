@@ -30,8 +30,9 @@ class PriorityIconsPluginTest extends TestCase
         parent::setUp();
         $this->plugin = new \PriorityIconsPlugin(1);
         $_SERVER['SCRIPT_NAME'] = ROOT_PATH . 'scp/tickets.php';
-        \QueueColumn::$rows = [];
-        \QueueColumn::$error = null;
+        \VerySimpleModel::$tables = [];
+        \VerySimpleModel::$error = null;
+        $this->setPriorities(['Low' => 4, 'Normal' => 3, 'High' => 2, 'Emergency' => 1]);
         \PluginConfig::$table = [];
         \PluginConfig::$storeFails = false;
     }
@@ -225,7 +226,7 @@ class PriorityIconsPluginTest extends TestCase
     #[Test]
     public function pageIsSentUnchangedIfTheAssetsCannotBeBuilt(): void
     {
-        \QueueColumn::$error = new \RuntimeException('no database');
+        \VerySimpleModel::$error = new \RuntimeException('no database');
         $errorLog = (string) ini_set('error_log', '/dev/null');
 
         ob_start();
@@ -437,54 +438,64 @@ class PriorityIconsPluginTest extends TestCase
     // =========================================================================
 
     #[Test]
-    #[DataProvider('standardPriorityProvider')]
-    public function configContainsPriority(string $priority): void
+    public function prioritiesComeFromOsTicket(): void
     {
-        $html = $this->staffPage();
-        $result = $this->plugin->injectAssetsIntoOutput($html);
+        $this->setPriorities(['Kann warten' => 4, 'Urgent (24/7)' => 1]);
 
-        $config = $this->extractConfig($result);
-
-        $this->assertArrayHasKey($priority, $config['priorities']);
-        $this->assertArrayHasKey('color', $config['priorities'][$priority]);
-        $this->assertArrayHasKey('class', $config['priorities'][$priority]);
-        $this->assertArrayHasKey('icon', $config['priorities'][$priority]);
+        $this->assertSame(
+            [
+                ['name' => 'Kann warten', 'level' => 'low', 'color' => '#28a745'],
+                ['name' => 'Urgent (24/7)', 'level' => 'emergency', 'color' => '#dc3545'],
+            ],
+            $this->injectedConfig()['priorities']
+        );
     }
 
-    public static function standardPriorityProvider(): array
+    #[Test]
+    #[DataProvider('urgencyProvider')]
+    public function urgencySelectsTheLevel(int $urgency, string $level): void
+    {
+        $this->setPriorities(['Test' => $urgency]);
+
+        $this->assertSame($level, $this->injectedConfig()['priorities'][0]['level']);
+    }
+
+    public static function urgencyProvider(): array
     {
         return [
-            'Emergency' => ['Emergency'],
-            'High'      => ['High'],
-            'Normal'    => ['Normal'],
-            'Low'       => ['Low'],
-            'Notfall'   => ['Notfall'],
-            'Hoch'      => ['Hoch'],
-            'Niedrig'   => ['Niedrig'],
+            // osTicket sorts 0 before 1
+            'not set'         => [0, 'emergency'],
+            'most urgent'     => [1, 'emergency'],
+            'high'            => [2, 'high'],
+            'normal'          => [3, 'normal'],
+            'low'             => [4, 'low'],
+            'beyond the four' => [9, 'low'],
         ];
     }
 
     #[Test]
-    public function priorityColorsAreValidHex(): void
+    public function priorityWithoutANameIsLeftOut(): void
     {
-        $html = $this->staffPage();
-        $result = $this->plugin->injectAssetsIntoOutput($html);
+        $this->setPriorities(['' => 1, ' ' => 2, ' High ' => 2]);
 
-        $config = $this->extractConfig($result);
+        $this->assertSame(['High'], array_column($this->injectedConfig()['priorities'], 'name'));
+    }
 
-        foreach ($config['priorities'] as $name => $priority) {
-            $this->assertMatchesRegularExpression(
-                '/^#[0-9a-fA-F]{6}$/',
-                $priority['color'],
-                "$name should have a valid 6-digit hex color"
-            );
-        }
+    #[Test]
+    public function priorityNameCannotLeaveTheScript(): void
+    {
+        $this->setPriorities(['</script><script>alert(1)' => 1]);
+
+        $result = $this->plugin->injectAssetsIntoOutput($this->staffPage());
+
+        $this->assertStringNotContainsString('<script>alert(1)', $result);
+        $this->assertSame('</script><script>alert(1)', $this->extractConfig($result)['priorities'][0]['name']);
     }
 
     #[Test]
     public function configNamesThePriorityColumnsAndLabel(): void
     {
-        \QueueColumn::$rows = [
+        \VerySimpleModel::$tables[\QueueColumn::class] = [
             ['id' => '5', 'primary' => 'cdata__priority'],
             ['id' => '4', 'primary' => 'cdata__subject'],
             ['id' => '23', 'primary' => 'cdata__priority'],
@@ -507,16 +518,10 @@ class PriorityIconsPluginTest extends TestCase
     {
         $this->addInstance(['color_emergency' => '#ff0000', 'color_low' => '#00ff00']);
 
-        $html = $this->staffPage();
-        $result = $this->plugin->injectAssetsIntoOutput($html);
-
-        $cfg = $this->extractConfig($result);
-
-        $this->assertEquals('#ff0000', $cfg['priorities']['Emergency']['color']);
-        $this->assertEquals('#00ff00', $cfg['priorities']['Low']['color']);
-        // Aliases should also be updated
-        $this->assertEquals('#ff0000', $cfg['priorities']['Notfall']['color']);
-        $this->assertEquals('#00ff00', $cfg['priorities']['Niedrig']['color']);
+        $this->assertSame(
+            ['Low' => '#00ff00', 'Normal' => '#ffc107', 'High' => '#fd7e14', 'Emergency' => '#ff0000'],
+            array_column($this->injectedConfig()['priorities'], 'color', 'name')
+        );
     }
 
     #[Test]
@@ -524,12 +529,9 @@ class PriorityIconsPluginTest extends TestCase
     {
         $this->addInstance(['color_emergency' => 'not-a-color']);
 
-        $html = $this->staffPage();
-        $result = $this->plugin->injectAssetsIntoOutput($html);
+        $colors = array_column($this->injectedConfig()['priorities'], 'color', 'name');
 
-        $cfg = $this->extractConfig($result);
-
-        $this->assertEquals('#dc3545', $cfg['priorities']['Emergency']['color']);
+        $this->assertSame('#dc3545', $colors['Emergency']);
     }
 
     // =========================================================================
@@ -566,6 +568,29 @@ class PriorityIconsPluginTest extends TestCase
         $defaults = (new \PriorityIconsConfig(null))->getInfo();
 
         $this->assertInstanceOf(\PluginInstance::class, $this->plugin->addInstance($vars + $defaults, $errors));
+    }
+
+    /**
+     * @param array<string, int> $priorities Name => urgency
+     */
+    private function setPriorities(array $priorities): void
+    {
+        \VerySimpleModel::$tables[\Priority::class] = array_map(
+            fn(string $name, int $urgency): array => [
+                'priority_desc'    => $name,
+                'priority_urgency' => (string) $urgency,
+            ],
+            array_map(strval(...), array_keys($priorities)),
+            array_values($priorities)
+        );
+    }
+
+    /**
+     * Configuration the JavaScript gets on a staff page
+     */
+    private function injectedConfig(): array
+    {
+        return $this->extractConfig($this->plugin->injectAssetsIntoOutput($this->staffPage()));
     }
 
     /**

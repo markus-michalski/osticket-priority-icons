@@ -360,14 +360,17 @@ if (!class_exists('TextboxField')) {
 }
 
 // =============================================================================
-// Mock: QueueColumn Model (ticket queue columns)
+// Mock: Database Models
 // =============================================================================
 
-if (!class_exists('QueueColumn')) {
-    class QueueColumn
+if (!class_exists('VerySimpleModel')) {
+    /**
+     * Combines the model and the query set osTicket returns from objects().
+     */
+    abstract class VerySimpleModel
     {
-        /** @var array<int, array{id: string, primary: string}> Simulated table */
-        public static array $rows = [];
+        /** @var array<class-string, array<int, array<string, string>>> Simulated tables */
+        public static array $tables = [];
 
         /** Simulated database error */
         public static ?\Throwable $error = null;
@@ -375,16 +378,23 @@ if (!class_exists('QueueColumn')) {
         /** @var array<string, string> */
         private array $criteria = [];
 
-        public static function objects(): self
+        final public function __construct()
+        {
+        }
+
+        public static function objects(): static
         {
             if (self::$error !== null) {
                 throw self::$error;
             }
 
-            return new self();
+            return new static();
         }
 
-        public function filter(array $criteria): self
+        /**
+         * @param array<string, string> $criteria
+         */
+        public function filter(array $criteria): static
         {
             $this->criteria = $criteria;
             return $this;
@@ -396,7 +406,7 @@ if (!class_exists('QueueColumn')) {
         public function values_flat(string ...$fields): array
         {
             $rows = array_filter(
-                self::$rows,
+                self::$tables[static::class] ?? [],
                 fn(array $row): bool => array_intersect_assoc($this->criteria, $row) === $this->criteria
             );
 
@@ -405,6 +415,18 @@ if (!class_exists('QueueColumn')) {
                 array_values($rows)
             );
         }
+    }
+}
+
+if (!class_exists('QueueColumn')) {
+    class QueueColumn extends VerySimpleModel
+    {
+    }
+}
+
+if (!class_exists('Priority')) {
+    class Priority extends VerySimpleModel
+    {
     }
 }
 

@@ -18,69 +18,21 @@
 
     /**
      * Plugin configuration from PHP (injected inline).
-     * Falls back to defaults if not available.
      *
-     * @type {Object}
+     * @type {{priorities: {name: string, level: string, color: string}[],
+     *         priorityColumns: number[], priorityLabel: string, debug: boolean}}
      */
-    const CONFIG = window.PriorityIconsConfig || {
-        priorities: {
-            // English names
-            Emergency: {
-                icon: 'exclamation-circle',
-                color: '#dc3545',
-                class: 'priority-emergency',
-            },
-            High: {
-                icon: 'arrow-up',
-                color: '#fd7e14',
-                class: 'priority-high',
-            },
-            Normal: {
-                icon: 'minus',
-                color: '#ffc107',
-                class: 'priority-normal',
-            },
-            Low: {
-                icon: 'arrow-down',
-                color: '#28a745',
-                class: 'priority-low',
-            },
-            // German names (Aliases)
-            Notfall: {
-                icon: 'exclamation-circle',
-                color: '#dc3545',
-                class: 'priority-emergency',
-            },
-            Hoch: {
-                icon: 'arrow-up',
-                color: '#fd7e14',
-                class: 'priority-high',
-            },
-            Niedrig: {
-                icon: 'arrow-down',
-                color: '#28a745',
-                class: 'priority-low',
-            },
-        },
-        priorityColumns: [],
-        priorityLabel: 'Priority',
-        debug: false,
-    };
+    const CONFIG = window.PriorityIconsConfig;
+    if (!CONFIG) {
+        return;
+    }
 
     /**
-     * Priority names for text matching.
+     * Priorities by name.
      *
-     * @type {string[]}
+     * @type {Map<string, {name: string, level: string, color: string}>}
      */
-    const PRIORITY_NAMES = Object.keys(CONFIG.priorities);
-
-    /**
-     * Regex pattern for exact priority name match.
-     * Matches only if entire trimmed text equals a priority name.
-     *
-     * @type {RegExp}
-     */
-    const PRIORITY_REGEX = new RegExp(`^(${PRIORITY_NAMES.join('|')})$`);
+    const PRIORITIES = new Map(CONFIG.priorities.map((priority) => [priority.name, priority]));
 
     // =========================================================================
     // Utility Functions
@@ -126,78 +78,57 @@
     /**
      * Create icon element for a priority.
      *
-     * @param {string} priority - Priority name (e.g., 'Emergency')
-     * @returns {HTMLSpanElement|null} Icon element or null if invalid priority
+     * @param {{name: string, level: string, color: string}} priority - Priority
+     * @returns {HTMLSpanElement} Icon element
      */
     const createIcon = (priority) => {
-        const config = CONFIG.priorities[priority];
-        if (!config) {
-            return null;
-        }
-
         const icon = document.createElement('span');
-        icon.className = `priority-icon ${config.class}`;
-        icon.setAttribute('title', priority);
-        icon.setAttribute('aria-label', `Priority: ${priority}`);
-        icon.style.setProperty('--priority-color', config.color);
+        icon.className = `priority-icon priority-${priority.level}`;
+        icon.setAttribute('title', priority.name);
+        icon.setAttribute('aria-label', `Priority: ${priority.name}`);
+        icon.style.setProperty('--priority-color', priority.color);
 
         return icon;
     };
 
     /**
-     * Process a single text node and replace with icon if it matches.
+     * Replace a text node that contains the name of a priority with its icon.
      *
      * @param {Text} node - Text node to process
      * @returns {boolean} True if replacement was made
      */
     const processTextNode = (node) => {
-        const text = node.textContent.trim();
-
-        // Check if text is an exact priority match
-        if (!PRIORITY_REGEX.test(text)) {
-            return false;
-        }
-
-        const priority = text;
+        const priority = PRIORITIES.get(node.textContent.trim());
         const parent = node.parentElement;
 
         // Skip if already processed or no parent
-        if (!parent || isProcessed(parent)) {
-            return false;
-        }
-
-        // Create icon element
-        const icon = createIcon(priority);
-        if (!icon) {
+        if (!priority || !parent || isProcessed(parent)) {
             return false;
         }
 
         // Create wrapper with icon and screen-reader text
         const wrapper = document.createElement('span');
         wrapper.className = 'priority-wrapper';
-        wrapper.appendChild(icon);
+        wrapper.appendChild(createIcon(priority));
 
         // Screen-reader text (hidden visually but accessible)
         const srText = document.createElement('span');
         srText.className = 'sr-only';
-        srText.textContent = priority;
+        srText.textContent = priority.name;
         wrapper.appendChild(srText);
 
         // Replace the text node with wrapper
         node.parentNode.replaceChild(wrapper, node);
-        markProcessed(wrapper, priority);
+        markProcessed(wrapper, priority.name);
 
         // Apply background tint to parent table cell
         const td = wrapper.closest('td');
         if (td) {
-            const cfg = CONFIG.priorities[priority];
-            if (cfg) {
-                td.style.setProperty('--priority-color', cfg.color);
-                td.setAttribute('data-priority-cell', '');
-            }
+            td.style.setProperty('--priority-color', priority.color);
+            td.setAttribute('data-priority-cell', '');
         }
 
-        log('Replaced:', priority);
+        log('Replaced:', priority.name);
 
         return true;
     };
@@ -209,23 +140,7 @@
      * @param {Element} root - Root element to start walking from
      */
     const walkAndReplace = (root) => {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-            acceptNode: (node) => {
-                const text = node.textContent.trim();
-
-                // Quick length check before regex (priority names are 3-9 chars)
-                if (text.length < 3 || text.length > 10) {
-                    return NodeFilter.FILTER_REJECT;
-                }
-
-                // Check if text matches a priority name
-                if (PRIORITY_REGEX.test(text)) {
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-
-                return NodeFilter.FILTER_REJECT;
-            },
-        });
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 
         // Collect nodes first (DOM modification during walk is problematic)
         const nodesToProcess = [];

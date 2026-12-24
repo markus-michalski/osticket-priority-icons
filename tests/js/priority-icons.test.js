@@ -8,14 +8,14 @@ const { JSDOM } = require('jsdom');
 
 const SCRIPT = fs.readFileSync(path.join(__dirname, '../../assets/priority-icons.js'), 'utf8');
 
-const entry = (name, color) => ({ icon: 'minus', color, class: `priority-${name}` });
+const entry = (name, level, color) => ({ name, level, color });
 const CONFIG = {
-    priorities: {
-        Emergency: entry('emergency', '#dc3545'),
-        High: entry('high', '#fd7e14'),
-        Normal: entry('normal', '#ffc107'),
-        Low: entry('low', '#28a745'),
-    },
+    priorities: [
+        entry('Emergency', 'emergency', '#dc3545'),
+        entry('High', 'high', '#fd7e14'),
+        entry('Normal', 'normal', '#ffc107'),
+        entry('Low', 'low', '#28a745'),
+    ],
     priorityColumns: [5],
     priorityLabel: 'Priority',
     debug: false,
@@ -147,7 +147,7 @@ test('icon: has the configured color and keeps the name for screen readers', asy
 test('ticket view and lists: use the translated label', async () => {
     const config = {
         ...CONFIG,
-        priorities: { Hoch: entry('high', '#fd7e14') },
+        priorities: [entry('Hoch', 'high', '#fd7e14')],
         priorityLabel: 'Priorität',
     };
     const doc = await load(
@@ -203,4 +203,16 @@ test('PJAX: scans again when the navigation ends', async () => {
     doc.defaultView.handlers['pjax:end']();
     await settle();
     assert.deepEqual(icons(doc), ['High']);
+});
+
+test('names from osTicket: any text works, only the exact name matches', async () => {
+    const names = ['Urgent (24/7)', 'A', 'constructor', 'Needs an answer today', '1'];
+    const config = { ...CONFIG, priorities: names.map((name) => entry(name, 'high', '#fd7e14')) };
+    const doc = await load(queue([...names, 'toString', 'High', 'urgent (24/7)'].map((name) => ['x', 'y', name])), config);
+    assert.deepEqual(icons(doc), names);
+});
+
+test('without a configuration the page stays unchanged', async () => {
+    const doc = await load(queue([['x', 'y', 'High']]), null);
+    assert.deepEqual(icons(doc), []);
 });

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Renamed, additional and translated priorities get an icon, the plugin reads them from osTicket
+
 ### Changed
 - Allow only one plugin instance, osTicket no longer offers to add another one
 - Load the assets only on pages of the Staff Control Panel
