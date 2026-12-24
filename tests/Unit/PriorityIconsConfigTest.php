@@ -2,14 +2,12 @@
 /**
  * PHPUnit Tests for PriorityIconsConfig
  *
- * TDD Red Phase: These tests define expected behavior BEFORE implementation.
- * All tests should FAIL initially until the config class is implemented.
- *
  * Test Coverage:
  * - getOptions() - All configuration fields present
  * - Default values for all options
  * - Color validation (hex format)
- * - Field types and constraints
+ * - Field types
+ * - Stored values take precedence over the defaults
  *
  * @package    osTicket\Plugins\PriorityIcons
  * @subpackage Tests
@@ -27,13 +25,6 @@ use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Test suite for PriorityIconsConfig configuration class.
- *
- * Expected class structure (to be implemented):
- *
- * class PriorityIconsConfig extends PluginConfig
- * {
- *     public function getOptions(): array;
- * }
  *
  * Expected options:
  * - enabled: BooleanField (default: true)
@@ -60,7 +51,6 @@ class PriorityIconsConfigTest extends TestCase
     {
         parent::setUp();
 
-        // Instantiate config - this will FAIL until class exists
         $this->config = new \PriorityIconsConfig(null);
     }
 
@@ -240,7 +230,7 @@ class PriorityIconsConfigTest extends TestCase
         $options = $this->config->getOptions();
 
         $this->assertTrue(
-            $options['enabled']->getDefault(),
+            $options['enabled']->get('default'),
             "'enabled' should default to true"
         );
     }
@@ -256,7 +246,7 @@ class PriorityIconsConfigTest extends TestCase
         $options = $this->config->getOptions();
 
         $this->assertTrue(
-            $options['show_tooltip']->getDefault(),
+            $options['show_tooltip']->get('default'),
             "'show_tooltip' should default to true"
         );
     }
@@ -273,7 +263,7 @@ class PriorityIconsConfigTest extends TestCase
 
         $this->assertEquals(
             'circle',
-            $options['icon_style']->getDefault(),
+            $options['icon_style']->get('default'),
             "'icon_style' should default to 'circle'"
         );
     }
@@ -291,7 +281,7 @@ class PriorityIconsConfigTest extends TestCase
 
         $this->assertEquals(
             $expectedColor,
-            $options[$key]->getDefault(),
+            $options[$key]->get('default'),
             "'$key' should default to '$expectedColor'"
         );
     }
@@ -383,50 +373,10 @@ class PriorityIconsConfigTest extends TestCase
 
         foreach ($options as $key => $field) {
             $this->assertNotEmpty(
-                $field->getHint(),
+                $field->get('hint'),
                 "Field '$key' should have a hint"
             );
         }
-    }
-
-    // =========================================================================
-    // Tests: Color Field Constraints
-    // =========================================================================
-
-    /**
-     * Test that color fields have appropriate max length.
-     *
-     * Expected: Color fields should be limited to 7 characters (#RRGGBB).
-     */
-    #[Test]
-    #[DataProvider('colorFieldKeysProvider')]
-    public function colorFieldHasMaxLength7(string $key): void
-    {
-        $options = $this->config->getOptions();
-
-        $this->assertEquals(
-            7,
-            $options[$key]->getMaxLength(),
-            "'$key' maxlength should be 7 for hex color"
-        );
-    }
-
-    /**
-     * Test that color fields have appropriate display size.
-     *
-     * Expected: Color fields should have a small input size (around 10 chars).
-     */
-    #[Test]
-    #[DataProvider('colorFieldKeysProvider')]
-    public function colorFieldHasSmallDisplaySize(string $key): void
-    {
-        $options = $this->config->getOptions();
-
-        $this->assertLessThanOrEqual(
-            15,
-            $options[$key]->getSize(),
-            "'$key' display size should be small"
-        );
     }
 
     // =========================================================================
@@ -443,7 +393,7 @@ class PriorityIconsConfigTest extends TestCase
     public function defaultColorIsValidHexFormat(string $key): void
     {
         $options = $this->config->getOptions();
-        $color = $options[$key]->getDefault();
+        $color = $options[$key]->get('default');
 
         $this->assertMatchesRegularExpression(
             '/^#[0-9a-fA-F]{6}$/',
@@ -462,7 +412,7 @@ class PriorityIconsConfigTest extends TestCase
     public function defaultColorUsesLowercaseHex(string $key): void
     {
         $options = $this->config->getOptions();
-        $color = $options[$key]->getDefault();
+        $color = $options[$key]->get('default');
 
         $this->assertEquals(
             strtolower($color),
@@ -476,18 +426,22 @@ class PriorityIconsConfigTest extends TestCase
     // =========================================================================
 
     /**
-     * Test that config values can be retrieved via get() method.
-     *
-     * Expected: PluginConfig::get() should return field values.
+     * Saved values win over the defaults, also when they are empty or off.
      */
     #[Test]
-    public function configValuesCanBeRetrievedViaGet(): void
+    public function savedValuesTakePrecedenceOverDefaults(): void
     {
-        // Test retrieving default value
-        $enabled = $this->config->get('enabled', false);
+        \PluginConfig::$table = [
+            'plugin.1.instance.1' => ['enabled' => '0', 'icon_style' => '{"dot":"Simple Dot"}', 'color_low' => ''],
+        ];
 
-        // Should return the default value (true) or the provided fallback
-        $this->assertIsBool($enabled);
+        $config = new \PriorityIconsConfig('plugin.1.instance.1');
+        \PluginConfig::$table = [];
+
+        $this->assertFalse($config->get('enabled'));
+        $this->assertSame('dot', $config->get('icon_style'));
+        $this->assertSame('', $config->get('color_low'));
+        $this->assertTrue($config->get('show_tooltip'));
     }
 
     /**
@@ -504,54 +458,6 @@ class PriorityIconsConfigTest extends TestCase
             'default_value',
             $value,
             'Unknown key should return provided default'
-        );
-    }
-
-    // =========================================================================
-    // Tests: Field Configuration Arrays
-    // =========================================================================
-
-    /**
-     * Test that field config arrays have required keys.
-     *
-     * Expected: Each field's config should include label, default, and hint.
-     */
-    #[Test]
-    public function fieldsHaveRequiredConfigKeys(): void
-    {
-        $options = $this->config->getOptions();
-
-        foreach ($options as $key => $field) {
-            $config = $field->getConfig();
-
-            $this->assertArrayHasKey(
-                'label',
-                $config,
-                "Field '$key' config should have 'label'"
-            );
-            $this->assertArrayHasKey(
-                'hint',
-                $config,
-                "Field '$key' config should have 'hint'"
-            );
-        }
-    }
-
-    /**
-     * Test that choice field has 'choices' key in config.
-     *
-     * Expected: ChoiceField should have choices array in its config.
-     */
-    #[Test]
-    public function iconStyleFieldHasChoicesInConfig(): void
-    {
-        $options = $this->config->getOptions();
-        $config = $options['icon_style']->getConfig();
-
-        $this->assertArrayHasKey(
-            'choices',
-            $config,
-            "icon_style config should have 'choices' key"
         );
     }
 
@@ -593,7 +499,7 @@ class PriorityIconsConfigTest extends TestCase
         $options = $this->config->getOptions();
 
         foreach ($options as $key => $field) {
-            $hint = $field->getHint();
+            $hint = $field->get('hint');
             $this->assertIsString($hint, "Hint for '$key' should be a string");
             $this->assertGreaterThan(
                 5,

@@ -2,8 +2,9 @@
 /**
  * PHPUnit Test Bootstrap
  *
- * Mocks osTicket core classes and defines constants required for testing
- * the Priority Icons Plugin in isolation.
+ * Replaces the osTicket classes the plugin uses. The stubs behave like osTicket 1.18.5
+ * (include/class.plugin.php, include/class.forms.php). Do not add methods osTicket does not
+ * have, except for test helpers.
  */
 
 declare(strict_types=1);
@@ -270,6 +271,11 @@ if (!class_exists('FormField')) {
             return array_key_exists($what, $this->config) ? $this->config[$what] : $default;
         }
 
+        public function getLabel()
+        {
+            return $this->get('label');
+        }
+
         public function getClean()
         {
             return $this->value ?? $this->parse(null) ?? ($this->get('default') ?: null);
@@ -289,37 +295,12 @@ if (!class_exists('FormField')) {
         {
             return $value;
         }
-
-        public function getLabel(): string
-        {
-            return $this->config['label'] ?? '';
-        }
-
-        public function getDefault(): mixed
-        {
-            return $this->config['default'] ?? null;
-        }
-
-        public function getHint(): string
-        {
-            return $this->config['hint'] ?? '';
-        }
-
-        public function getConfig(): array
-        {
-            return $this->config;
-        }
     }
 }
 
 if (!class_exists('BooleanField')) {
     class BooleanField extends FormField
     {
-        public function getDefault(): bool
-        {
-            return (bool) ($this->config['default'] ?? false);
-        }
-
         public function parse($value)
         {
             return $this->to_php($value);
@@ -340,9 +321,9 @@ if (!class_exists('BooleanField')) {
 if (!class_exists('ChoiceField')) {
     class ChoiceField extends FormField
     {
-        public function getChoices(): array
+        public function getChoices()
         {
-            return $this->config['choices'] ?? [];
+            return $this->get('choices');
         }
 
         public function to_php($value)
@@ -367,16 +348,6 @@ if (!class_exists('TextboxField')) {
         public function parse($value)
         {
             return trim((string) $value);
-        }
-
-        public function getMaxLength(): ?int
-        {
-            return $this->config['maxlength'] ?? null;
-        }
-
-        public function getSize(): ?int
-        {
-            return $this->config['size'] ?? null;
         }
     }
 }
@@ -426,40 +397,6 @@ if (!class_exists('QueueColumn')) {
                 fn(array $row): array => array_map(fn(string $field): string => $row[$field], $fields),
                 array_values($rows)
             );
-        }
-    }
-}
-
-// =============================================================================
-// Mock: Signal Class (kept for compatibility, no longer used by plugin)
-// =============================================================================
-
-if (!class_exists('Signal')) {
-    class Signal
-    {
-        public static function connect(string $signal, callable $handler, $object = null, $check = null): void
-        {
-        }
-
-        public static function send(string $signal, mixed $data = null): void
-        {
-        }
-    }
-}
-
-// =============================================================================
-// Mock: Format Class
-// =============================================================================
-
-if (!class_exists('Format')) {
-    class Format
-    {
-        public static function htmlchars(?string $string): string
-        {
-            if ($string === null) {
-                return '';
-            }
-            return htmlspecialchars($string, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
     }
 }
